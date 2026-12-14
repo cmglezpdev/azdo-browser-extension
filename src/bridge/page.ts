@@ -1,6 +1,6 @@
 import { fibers } from './fibers'
 import { closeFile, showFile } from './fileView'
-import { ATTR, CODE_EDITOR, DELETED_BLOCK, DIFF_CARD, FILE_ROW, TREE, type Requests } from './protocol'
+import { ATTR, CODE_EDITOR, DELETED_BLOCK, DIFF_CARD, FEED_ROW, FILE_ROW, TREE, type Push, type Requests } from './protocol'
 
 /* Runs in the page's world. Keep it small: everything that can live in the content script should. */
 
@@ -178,6 +178,55 @@ function describeDiffCard(element: Element) {
   }
 }
 
+interface FeedThread {
+  id: number
+  status: number
+}
+
+interface Iteration {
+  id: number
+  /** Bit flags. */
+  reason: number
+  author: { displayName: string }
+  commits: { comment?: string }[]
+  hasMoreCommits: boolean
+}
+
+interface FeedItem {
+  itemModel?: { originalThread?: FeedThread }
+  iteration?: Iteration
+}
+
+function findFeedItem(row: Element): FeedItem | undefined {
+  for (const { memoizedProps, stateNode } of fibers(row)) {
+    if (stateNode instanceof Element && stateNode !== row) return undefined
+    const item = memoizedProps?.item as FeedItem | undefined
+    if (item?.itemModel || item?.iteration) return item
+  }
+}
+
+/** The same card also says that the target branch changed (16) or that conflicts were resolved (32). Those are no pushes. */
+const NOT_A_PUSH = 16 | 32
+const CARD_COMMITS = 5
+
+function toPush({ id, reason, author, commits, hasMoreCommits }: Iteration): Push | undefined {
+  if (reason & NOT_A_PUSH || commits.length === 0) return undefined
+  const titles = commits.slice(0, CARD_COMMITS).map(({ comment = '' }) => comment.split('\n')[0]!)
+  return { id, author: author.displayName, count: `${commits.length}${hasMoreCommits ? '+' : ''}`, titles }
+}
+
+/** Fixed, won't fix, closed and by design. The API gives these as words, the page as numbers. */
+const RESOLVED = [2, 3, 4, 5]
+
+function describeFeedRow(row: Element) {
+  const item = findFeedItem(row)
+  const thread = item?.itemModel?.originalThread
+  const push = item?.iteration && toPush(item.iteration)
+  setAttribute(row, ATTR.thread, thread && String(thread.id))
+  setAttribute(row, ATTR.isResolved, thread && RESOLVED.includes(thread.status) ? 'true' : undefined)
+  setAttribute(row, ATTR.push, push && JSON.stringify(push))
+}
+
 function setAttribute(element: Element, name: string, value: string | undefined) {
   if (value === undefined) element.removeAttribute(name)
   else if (element.getAttribute(name) !== value) element.setAttribute(name, value)
@@ -188,6 +237,7 @@ function describePage() {
   document.querySelectorAll(FILE_ROW).forEach(describeFileRow)
   document.querySelectorAll(CODE_EDITOR).forEach(describeEditor)
   document.querySelectorAll(DIFF_CARD).forEach(describeDiffCard)
+  document.querySelectorAll(FEED_ROW).forEach(describeFeedRow)
 }
 
 function on<K extends keyof Requests>(type: K, handle: (target: HTMLElement, detail: Requests[K]) => void) {

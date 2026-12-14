@@ -58,6 +58,17 @@ export function Options() {
             <span className="hint">Opens the overview with the comment filter on Active comments.</span>
           </span>
         </label>
+        <label className="choice">
+          <input
+            type="checkbox"
+            checked={settings.foldFeed}
+            onChange={(event) => change({ foldFeed: event.target.checked })}
+          />
+          <span>
+            Fold resolved comments and pushes
+            <span className="hint">Shows each one as a single line, and neighbouring comments as one bar. A click opens them.</span>
+          </span>
+        </label>
         <ListField
           label="Test files"
           hint={

@@ -2,10 +2,10 @@ import { useState } from 'react'
 import { Slot } from '@/app/dom'
 import { prUrl } from '@/app/route'
 import { useThreads } from '@/azdo/queries'
+import { excerpt } from '@/domain/excerpt'
 import type { Person, RepoRef, Thread } from '@/domain/model'
-import { groupByAuthor, isOpen, type AuthorGroup } from '@/domain/threads'
+import { authorNames, groupByAuthor, isOpen, type AuthorGroup } from '@/domain/threads'
 import { age } from './age'
-import { excerpt } from './excerpt'
 import { HoverCard } from './HoverCard'
 import { useRowPrId } from './row'
 
@@ -33,7 +33,7 @@ function RowThreads({ count, prId, repoRef, meId, bots }: Viewer & { count: HTML
 
   const groups = groupByAuthor(open, meId, bots)
   const shown = groups.length > MAX_AUTHORS ? groups.slice(0, MAX_AUTHORS - 1) : groups
-  const names = new Map(threads.flatMap((thread) => thread.comments).map(({ author }) => [author.id.toLowerCase(), author.name]))
+  const names = authorNames(threads)
   return (
     <>
       <Slot anchor={content} place="append" className="azx-open-threads">

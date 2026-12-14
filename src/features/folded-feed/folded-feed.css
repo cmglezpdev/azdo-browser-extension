@@ -1,0 +1,52 @@
+.azx-fold, .azx-fold-group { display: block; width: 100%; }
+
+.azx-fold-toggle {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  box-sizing: border-box;
+  width: 100%;
+  height: 36px;
+  padding: 0 20px 0 16px;
+  border: 0;
+  border-radius: 4px;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.azx-fold-toggle:hover { background: color-mix(in srgb, currentColor 4%, transparent); }
+.azx-fold-summary { display: flex; flex: 1; align-items: center; gap: 8px; min-width: 0; white-space: nowrap; }
+.azx-fold-summary > * { overflow: hidden; text-overflow: ellipsis; }
+.azx-fold-summary > strong { font-weight: 600; }
+/* Takes only the space that the name leaves. */
+.azx-fold-detail { flex: 1 1 0; color: var(--text-secondary-color, GrayText); font-size: 12px; }
+
+/* Folded. The native comment stays in the page, with a reply that is being written. */
+.azx-fold:has(> [aria-expanded='false']) ~ .bolt-card-content { display: none; }
+/* Azure DevOps keeps the height that the row had when it was last in view. */
+.padding-bottom-16:has(> .azx-fold-group > [aria-expanded='false'], > .bolt-card > .azx-fold > [aria-expanded='false']) { min-height: 0 !important; }
+
+/* Expanded. Only the chevron is left, over the native card and in line with its header. */
+.azx-fold:has(> [aria-expanded='true']) { position: relative; width: 0; height: 0; }
+.azx-fold > [aria-expanded='true'] { position: absolute; top: 26px; left: 8px; justify-content: center; width: 28px; height: 28px; padding: 0; }
+.azx-fold:has(~ * .comment-file-header) > [aria-expanded='true'] { top: 14px; }
+.azx-fold:has(~ * .iteration-card-header) > [aria-expanded='true'] { top: 23px; }
+.azx-fold ~ .bolt-card-content .comment-file-header-title { padding-left: 44px; }
+.azx-fold ~ .bolt-card-content .iteration-card-header .bolt-coin { margin-left: 24px; }
+
+/* A group: its bar, then its comments with less space between them. */
+.flex-row:has(> .azx-fold-group) { flex-direction: column; }
+.azx-fold-group > button { border: 1px solid var(--border-subtle-color, rgba(0, 0, 0, 0.08)); padding: 0 19px 0 15px; }
+.azx-fold-group:has(> [aria-expanded='false']) + .bolt-card { display: none; }
+.azx-fold-group + .bolt-card { margin-top: 4px; }
+.padding-bottom-16:has(> .azx-fold-tight, > .bolt-card > .azx-fold-tight) { padding-bottom: 4px; }
+
+/* The dot of the timeline, or the number of a push, is for a tall card. This puts it in the middle of a line. */
+.bolt-timeline-row:has(.azx-fold-group, .azx-fold > [aria-expanded='false']) .bolt-timeline-icon-prefix { height: 7px; min-height: 0; }
+.bolt-timeline-row:has(.azx-fold-group, .azx-fold > [aria-expanded='false']) .bolt-timeline-icon-suffix { min-height: 0; }
+.bolt-timeline-row:has(.azx-fold > [aria-expanded='false']) .bolt-timeline-icon-prefix:has(+ .activity-feed-timeline-iteration) { height: 3px; }
+
+/* For the comment in a link, under the tabs that stay at the top of the page. */
+.activity-feed-list > tbody > .bolt-timeline-row { scroll-margin-top: 64px; }
