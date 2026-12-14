@@ -30,11 +30,12 @@ export const keys = {
 }
 
 /** `data` is null when nobody is signed in and undefined while it loads. */
-export const useMe = (orgUrl: string) => useQuery({ queryKey: keys.me(orgUrl), queryFn: () => azdo.getMe(orgUrl), ...FOREVER })
+export const useMe = (orgUrl: string, enabled = true) =>
+  useQuery({ queryKey: keys.me(orgUrl), queryFn: () => azdo.getMe(orgUrl), ...FOREVER, enabled })
 
 const prQuery = (repoRef: RepoRef, prId: number) => ({ queryKey: keys.pr(repoRef, prId), queryFn: () => azdo.getPullRequest(repoRef, prId) })
 
-export const usePullRequest = (repoRef: RepoRef, prId: number) => useQuery(prQuery(repoRef, prId))
+export const usePullRequest = (repoRef: RepoRef, prId: number, enabled = true) => useQuery({ ...prQuery(repoRef, prId), enabled })
 
 const threadsQuery = (repoRef: RepoRef, prId: number) => ({ queryKey: keys.threads(repoRef, prId), queryFn: () => azdo.getThreads(repoRef, prId) })
 

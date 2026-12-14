@@ -13,6 +13,7 @@ interface FileViewerProps {
   repoRef: RepoRef
   commit: string
   path: string
+  materialIcons: boolean
   onClose: () => void
 }
 
@@ -26,7 +27,7 @@ function problemWith(text: string): string | null {
 }
 
 /** Covers the native diff with one file. Give it a `key` with the path: it shows one file in its life. */
-export function FileViewer({ pane, repoRef, commit, path, onClose }: FileViewerProps) {
+export function FileViewer({ pane, repoRef, commit, path, materialIcons, onClose }: FileViewerProps) {
   const { data: text, error } = useQuery({
     queryKey: ['file-text', repoRef, commit, path],
     queryFn: () => getFileText(repoRef, commit, path),
@@ -50,7 +51,7 @@ export function FileViewer({ pane, repoRef, commit, path, onClose }: FileViewerP
     <Slot anchor={pane} place="append" className="azx-file-viewer">
       <section aria-label={path}>
         <header>
-          <FileIcon path={path} kind="file" />
+          <FileIcon path={path} kind="file" material={materialIcons} />
           <h2 title={path}>
             <span className="azx-file-folder">{path.slice(0, nameStart)}</span>
             <span className="azx-file-name">{path.slice(nameStart)}</span>

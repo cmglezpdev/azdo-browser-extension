@@ -1,6 +1,6 @@
 import type { BrowserContext, Locator, Page } from '@playwright/test'
 import { ATTR, CODE_EDITOR, FILE_VIEW } from '../src/bridge/protocol'
-import { expect, LIVE, mockJson, test, type Captured } from './harness'
+import { expect, LIVE, mockJson, saveSettings, test, type Captured } from './harness'
 
 /* In the live PR, README.md line 1 is from f62afaf, line 153 from 82c5d6f on main, and 9858edb added .gitignore. */
 const HEAD = 'f62afafbbe2c9ca1cf842cc77aea88d15b077092'
@@ -198,6 +198,28 @@ test('marks an added file that came from another PR, and links to that PR', asyn
   await expect(banner).toHaveCount(0)
   await expect(note(page)).toHaveCount(0)
   await expect(stripes(page)).toHaveCount(0)
+})
+
+test('blame and the marks of other PRs turn off on their own', async ({ context, page }) => {
+  await mockOpenPrs(context, [rawPr(LIVE.prId, 'This one', HEAD), rawPr(OTHER_PR, 'Core models', FIRST)])
+  await openFile(page, '/.gitignore')
+  const banner = page.locator('.azx-other-pr-note')
+  await expect(stripes(page)).toHaveCount(22)
+  await clickLine(page.locator(CODE_EDITOR), 2)
+  await expect(note(page)).toBeVisible()
+
+  await saveSettings(context, { blame: false })
+  await expect(note(page)).toHaveCount(0)
+  await clickLine(page.locator(CODE_EDITOR), 2)
+  await page.waitForTimeout(500)
+  await expect(note(page)).toHaveCount(0)
+  await expect(banner).toBeVisible()
+
+  await saveSettings(context, { blame: true, otherPrChanges: false })
+  await expect(stripes(page)).toHaveCount(0)
+  await expect(banner).toHaveCount(0)
+  await clickLine(page.locator(CODE_EDITOR), 2)
+  await expect(note(page)).toHaveText(/^!10291/)
 })
 
 test('marks only the lines from the other PR in a mixed file', async ({ context, page }) => {

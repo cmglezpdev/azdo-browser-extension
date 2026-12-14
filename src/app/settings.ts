@@ -2,24 +2,26 @@ import { useEffect, useState } from 'react'
 import { browser } from 'wxt/browser'
 import { DEFAULT_TEST_GLOBS } from '@/domain/globs'
 import { DEFAULT_PROMPTS, type PromptPreset } from '@/domain/prompts'
+import { FEATURE_GROUPS, type FeatureKey } from './features'
 
-export interface Settings {
+export interface Settings extends Record<FeatureKey, boolean> {
   /** Display names of review bots whose summary comments are noise. */
   reviewBots: string[]
   autoCloseBotSummaries: 'mine' | 'all' | 'off'
-  openActiveComments: boolean
-  foldFeed: boolean
   testGlobs: string[]
+  /** The state of the toolbar button that `hideTestsButton` shows. */
   hideTests: boolean
+  /** The state of the toolbar button that `onlyMyChangesButton` shows. */
   hideOtherPrFiles: boolean
   prompts: PromptPreset[]
 }
 
+const ALL_ON = Object.fromEntries(FEATURE_GROUPS.flatMap(({ features }) => features.map(({ key }) => [key, true]))) as Record<FeatureKey, boolean>
+
 export const DEFAULT_SETTINGS: Settings = {
+  ...ALL_ON,
   reviewBots: ['Cursor'],
   autoCloseBotSummaries: 'mine',
-  openActiveComments: true,
-  foldFeed: true,
   testGlobs: DEFAULT_TEST_GLOBS,
   hideTests: false,
   hideOtherPrFiles: false,

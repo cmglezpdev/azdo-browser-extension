@@ -1,4 +1,5 @@
-import { useId, useState, type ReactNode } from 'react'
+import { Fragment, useId, useState, type ReactNode } from 'react'
+import { FEATURE_GROUPS } from '@/app/features'
 import { DEFAULT_SETTINGS, type Settings } from '@/app/settings'
 import { Prompts } from './Prompts'
 import { useDraft, type SaveStatus } from './useDraft'
@@ -18,6 +19,42 @@ export function Options() {
         <h1>Refined AzDO</h1>
         <Status status={status} />
       </header>
+
+      {FEATURE_GROUPS.map(({ title, features }) => (
+        <Section key={title} title={title}>
+          <div className="features">
+            {features
+              .filter(({ needs }) => !needs || settings[needs])
+              .map(({ key, label, hint, needs }) => (
+                <Fragment key={key}>
+                  <label className={needs ? 'choice nested' : 'choice'}>
+                    <input type="checkbox" checked={settings[key]} onChange={(event) => change({ [key]: event.target.checked })} />
+                    <span>
+                      {label}
+                      <span className="hint">{hint}</span>
+                    </span>
+                  </label>
+                  {key === 'hideTestsButton' && settings.hideTestsButton && (
+                    <div className="nested">
+                      <ListField
+                        label="Test files"
+                        hint={
+                          <>
+                            One pattern per line. <code>**</code> matches any folders, <code>*</code> any part of a name.
+                          </>
+                        }
+                        value={settings.testGlobs}
+                        defaults={DEFAULT_SETTINGS.testGlobs}
+                        code
+                        onChange={(testGlobs) => change({ testGlobs })}
+                      />
+                    </div>
+                  )}
+                </Fragment>
+              ))}
+          </div>
+        </Section>
+      ))}
 
       <Section title="Review bots">
         <ListField
@@ -44,43 +81,6 @@ export function Options() {
             </label>
           ))}
         </fieldset>
-      </Section>
-
-      <Section title="Pull request page">
-        <label className="choice">
-          <input
-            type="checkbox"
-            checked={settings.openActiveComments}
-            onChange={(event) => change({ openActiveComments: event.target.checked })}
-          />
-          <span>
-            Show active comments first
-            <span className="hint">Opens the overview with the comment filter on Active comments.</span>
-          </span>
-        </label>
-        <label className="choice">
-          <input
-            type="checkbox"
-            checked={settings.foldFeed}
-            onChange={(event) => change({ foldFeed: event.target.checked })}
-          />
-          <span>
-            Fold resolved comments and pushes
-            <span className="hint">Shows each one as a single line, and neighbouring comments as one bar. A click opens them.</span>
-          </span>
-        </label>
-        <ListField
-          label="Test files"
-          hint={
-            <>
-              One pattern per line. <code>**</code> matches any folders, <code>*</code> any part of a name.
-            </>
-          }
-          value={settings.testGlobs}
-          defaults={DEFAULT_SETTINGS.testGlobs}
-          code
-          onChange={(testGlobs) => change({ testGlobs })}
-        />
       </Section>
 
       <Prompts prompts={settings.prompts} onChange={(prompts) => change({ prompts })} />

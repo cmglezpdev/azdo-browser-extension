@@ -13,6 +13,7 @@ interface Viewer {
   repoRef: RepoRef
   meId: string | null
   bots: string[]
+  preview: boolean
 }
 
 export function OpenThreads({ count, ...viewer }: Viewer & { count: HTMLElement }) {
@@ -22,7 +23,7 @@ export function OpenThreads({ count, ...viewer }: Viewer & { count: HTMLElement 
 
 const MAX_AUTHORS = 3
 
-function RowThreads({ count, prId, repoRef, meId, bots }: Viewer & { count: HTMLElement; prId: number }) {
+function RowThreads({ count, prId, repoRef, meId, bots, preview }: Viewer & { count: HTMLElement; prId: number }) {
   const { data: threads = [] } = useThreads(repoRef, prId)
   const [button, setButton] = useState<HTMLElement | null>(null)
   const [expanded, setExpanded] = useState(false)
@@ -34,25 +35,30 @@ function RowThreads({ count, prId, repoRef, meId, bots }: Viewer & { count: HTML
   const groups = groupByAuthor(open, meId, bots)
   const shown = groups.length > MAX_AUTHORS ? groups.slice(0, MAX_AUTHORS - 1) : groups
   const names = authorNames(threads)
+  const label = `Open comments: ${groups.map((group) => `${groupName(group)} ${group.threads.length}`).join(', ')}`
+  const authors = (
+    <>
+      {shown.map((group) => (
+        <span key={group.person.id} className="azx-author" data-kind={group.kind}>
+          <GroupIcon group={group} size={16} />
+          {group.threads.length}
+        </span>
+      ))}
+      {shown.length < groups.length && <span className="azx-author">+{groups.length - shown.length}</span>}
+    </>
+  )
   return (
     <>
       <Slot anchor={content} place="append" className="azx-open-threads">
-        <button
-          ref={setButton}
-          type="button"
-          className="azx-authors"
-          aria-haspopup="dialog"
-          aria-expanded={expanded}
-          aria-label={`Open comments: ${groups.map((group) => `${groupName(group)} ${group.threads.length}`).join(', ')}`}
-        >
-          {shown.map((group) => (
-            <span key={group.person.id} className="azx-author" data-kind={group.kind}>
-              <GroupIcon group={group} size={16} />
-              {group.threads.length}
-            </span>
-          ))}
-          {shown.length < groups.length && <span className="azx-author">+{groups.length - shown.length}</span>}
-        </button>
+        {preview ? (
+          <button ref={setButton} type="button" className="azx-authors" aria-haspopup="dialog" aria-expanded={expanded} aria-label={label}>
+            {authors}
+          </button>
+        ) : (
+          <span role="img" className="azx-authors" aria-label={label}>
+            {authors}
+          </span>
+        )}
       </Slot>
       {button && (
         <HoverCard

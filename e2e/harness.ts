@@ -270,6 +270,47 @@ export async function mockPrList(
 
 const prIdOf = (url: string) => Number(/pullRequests\/(\d+)/.exec(url)![1])
 
+/**
+ * PR 6 with PR 10291 merged into it. 10291 wrote `index.html`, both changed `README.md`, and `.gitignore` is only PR 6's.
+ * The commit lists are what `buildStack` reads: 10291's commits are inside PR 6 but not on its first-parent line.
+ */
+export async function mockMergedPr(context: BrowserContext) {
+  const id = (letter: string) => letter.repeat(40)
+  const [TARGET, MINE, MERGE, THEIRS] = [id('0'), id('a'), id('b'), id('c')]
+  const raw = (prId: number, source: string, commit: string) => ({
+    pullRequestId: prId,
+    title: `PR ${prId}`,
+    status: 'active',
+    createdBy: { id: 'someone', displayName: 'Someone' },
+    sourceRefName: `refs/heads/${source}`,
+    targetRefName: 'refs/heads/main',
+    lastMergeSourceCommit: { commitId: commit },
+    lastMergeTargetCommit: { commitId: TARGET },
+    repository: { id: 'repo', project: { id: 'project' } },
+  })
+  const mine = raw(LIVE.prId, 'mine', MINE)
+  const commits = (...ids: string[]) => ({
+    value: ids.map((commitId) => ({ commitId, comment: '', author: { name: 'Someone', date: '2026-12-01T00:00:00Z' } })),
+  })
+  const changes = (files: Record<string, string>) => ({
+    commonCommit: TARGET,
+    changes: Object.entries(files).map(([path, objectId]) => ({ changeType: 'edit', item: { path, objectId } })),
+  })
+  await mockJson(context, /\/pullRequests\/6\?/, mine)
+  await mockJson(context, /\/pullrequests\?searchCriteria/, { value: [mine, raw(10291, 'theirs', THEIRS)] })
+  await mockJson(context, /\/repositories\/[^/]+\/commits\?/, ({ url }: { url: string }) => {
+    const query = new URL(url).searchParams
+    if (query.get('searchCriteria.compareVersion.version') === THEIRS) return commits(THEIRS)
+    if (query.get('searchCriteria.itemPath')) return commits(MINE, THEIRS)
+    return query.get('searchCriteria.historyMode') === 'firstParent' ? commits(MINE, MERGE) : commits(MINE, MERGE, THEIRS)
+  })
+  await mockJson(context, /\/diffs\/commits\?/, ({ url }: { url: string }) =>
+    new URL(url).searchParams.get('targetVersion') === THEIRS
+      ? changes({ '/index.html': 'same', '/README.md': 'theirs' })
+      : changes({ '/index.html': 'same', '/README.md': 'both', '/.gitignore': 'mine' }),
+  )
+}
+
 /** Switches the open page to the Dark theme of Azure DevOps, which anonymous visitors have no menu for. */
 export const useDarkTheme = (page: Page) =>
   page.evaluate(() => {

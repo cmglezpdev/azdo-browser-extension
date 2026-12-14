@@ -1,6 +1,6 @@
 import type { BrowserContext, Page } from '@playwright/test'
 import { ATTR, CODE_EDITOR, DIFF_CARD, FILE_VIEW, TREE_ROW } from '../src/bridge/protocol'
-import { expect, LIVE, mockJson, test, useDarkTheme } from './harness'
+import { expect, LIVE, mockJson, mockMergedPr, test, useDarkTheme } from './harness'
 
 /** Completed. 38 changed files in nested folders, in a repository of 49 files. */
 const NESTED = 'https://dev.azure.com/consultations/hue_out_there/_git/hue_out_there/pullrequest/29'
@@ -295,47 +295,6 @@ test.describe('hiding tests', () => {
     await expect(first).toBeFocused()
   })
 })
-
-/**
- * PR 6 with PR 10291 merged into it. 10291 wrote `index.html`, both changed `README.md`, and `.gitignore` is only PR 6's.
- * The commit lists are what `buildStack` reads: 10291's commits are inside PR 6 but not on its first-parent line.
- */
-async function mockMergedPr(context: BrowserContext) {
-  const id = (letter: string) => letter.repeat(40)
-  const [TARGET, MINE, MERGE, THEIRS] = [id('0'), id('a'), id('b'), id('c')]
-  const raw = (prId: number, source: string, commit: string) => ({
-    pullRequestId: prId,
-    title: `PR ${prId}`,
-    status: 'active',
-    createdBy: { id: 'someone', displayName: 'Someone' },
-    sourceRefName: `refs/heads/${source}`,
-    targetRefName: 'refs/heads/main',
-    lastMergeSourceCommit: { commitId: commit },
-    lastMergeTargetCommit: { commitId: TARGET },
-    repository: { id: 'repo', project: { id: 'project' } },
-  })
-  const mine = raw(LIVE.prId, 'mine', MINE)
-  const commits = (...ids: string[]) => ({
-    value: ids.map((commitId) => ({ commitId, comment: '', author: { name: 'Someone', date: '2026-12-01T00:00:00Z' } })),
-  })
-  const changes = (files: Record<string, string>) => ({
-    commonCommit: TARGET,
-    changes: Object.entries(files).map(([path, objectId]) => ({ changeType: 'edit', item: { path, objectId } })),
-  })
-  await mockJson(context, /\/pullRequests\/6\?/, mine)
-  await mockJson(context, /\/pullrequests\?searchCriteria/, { value: [mine, raw(10291, 'theirs', THEIRS)] })
-  await mockJson(context, /\/repositories\/[^/]+\/commits\?/, ({ url }: { url: string }) => {
-    const query = new URL(url).searchParams
-    if (query.get('searchCriteria.compareVersion.version') === THEIRS) return commits(THEIRS)
-    if (query.get('searchCriteria.itemPath')) return commits(MINE, THEIRS)
-    return query.get('searchCriteria.historyMode') === 'firstParent' ? commits(MINE, MERGE) : commits(MINE, MERGE, THEIRS)
-  })
-  await mockJson(context, /\/diffs\/commits\?/, ({ url }: { url: string }) =>
-    new URL(url).searchParams.get('targetVersion') === THEIRS
-      ? changes({ '/index.html': 'same', '/README.md': 'theirs' })
-      : changes({ '/index.html': 'same', '/README.md': 'both', '/.gitignore': 'mine' }),
-  )
-}
 
 /** What the tag next to the file name says. CSS draws it, so it is not in the text of the row. */
 const tag = (page: Page, path: string) =>

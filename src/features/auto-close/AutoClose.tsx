@@ -14,8 +14,9 @@ interface Props {
 
 /** `prId` is null on the PR list, where this covers every active PR the user created. */
 export function AutoClose({ repoRef, prId, settings }: Props & { prId: number | null }) {
-  const me = useMe(repoRef.orgUrl).data
-  if (!me || settings.autoCloseBotSummaries === 'off') return null
+  const isOn = settings.autoCloseBotSummaries !== 'off'
+  const me = useMe(repoRef.orgUrl, isOn).data
+  if (!me || !isOn) return null
   if (prId === null) return <OnList repoRef={repoRef} settings={settings} meId={me.id} />
   return <OnPullRequest repoRef={repoRef} prId={prId} settings={settings} meId={me.id} />
 }

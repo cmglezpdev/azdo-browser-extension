@@ -16,14 +16,21 @@ const readMode = (): TreeMode => (sessionStorage.getItem(MODE_KEY) === 'reposito
 
 export function PrFiles({ route, settings }: { route: PrRoute; settings: Settings }) {
   const { repoRef, prId, filePath } = route
-  const { data: pr } = usePullRequest(repoRef, prId)
-  const ownership = useOwnership(pr)
-  const { data: diff } = useDiff(repoRef, pr?.targetCommit, pr?.sourceCommit)
+  const { repositoryTree, hideTestsButton, otherPrChanges, onlyMyChangesButton, materialIcons } = settings
+  // With its button off, nothing on the page could bring the hidden files back.
+  const hideTests = hideTestsButton && settings.hideTests
+  const hideOtherPrFiles = onlyMyChangesButton && settings.hideOtherPrFiles
+  const needsOwnership = otherPrChanges || onlyMyChangesButton
+  const { data: pr } = usePullRequest(repoRef, prId, repositoryTree || needsOwnership)
+  const ownership = useOwnership(needsOwnership ? pr : undefined)
+  const { data: diff } = useDiff(repoRef, pr?.targetCommit, repositoryTree ? pr?.sourceCommit : undefined)
   const nativeFiles = useNativeFiles()
 
-  const [mode, setMode] = useState(readMode)
+  const [chosenMode, setMode] = useState(readMode)
+  const mode = repositoryTree ? chosenMode : 'changes'
   const [switched, setSwitched] = useState(false)
-  const [viewing, setViewing] = useState<string | null>(null)
+  const [opened, setOpened] = useState<string | null>(null)
+  const viewing = repositoryTree ? opened : null
   const repoFiles = useRepoFiles(repoRef, pr?.sourceCommit, mode === 'repository')
 
   const [filterButton] = useAnchors('.repos-compare-toolbar .repos-compare-filter')
@@ -33,19 +40,19 @@ export function PrFiles({ route, settings }: { route: PrRoute; settings: Setting
   const isTest = useMemo(() => matchesAny(settings.testGlobs), [settings.testGlobs])
   const isTheirs = useCallback((path: string) => ownership?.files.get(path)?.kind === 'theirs', [ownership])
   const isHidden = useCallback(
-    (path: string) => (settings.hideTests && isTest(path)) || (settings.hideOtherPrFiles && isTheirs(path)),
-    [settings.hideTests, settings.hideOtherPrFiles, isTest, isTheirs],
+    (path: string) => (hideTests && isTest(path)) || (hideOtherPrFiles && isTheirs(path)),
+    [hideTests, hideOtherPrFiles, isTest, isTheirs],
   )
-  const tagOf = useCallback((path: string) => fileTag(ownership, path), [ownership])
+  const tagOf = useCallback((path: string) => (otherPrChanges ? fileTag(ownership, path) : null), [otherPrChanges, ownership])
   useTreeRules(nativeFiles, { isHidden, tagOf })
 
-  const closeViewer = useCallback(() => setViewing(null), [])
+  const closeViewer = useCallback(() => setOpened(null), [])
   useEffect(closeViewer, [filePath, closeViewer])
   useNativePick(treePane, closeViewer)
 
   const changed = useMemo(() => new Set([...nativeFiles, ...(diff?.files.keys() ?? [])]), [nativeFiles, diff])
   const allFiles = repoFiles.data
-  const listed = useMemo(() => (settings.hideTests ? allFiles?.filter((path) => !isTest(path)) : allFiles), [allFiles, settings.hideTests, isTest])
+  const listed = useMemo(() => (hideTests ? allFiles?.filter((path) => !isTest(path)) : allFiles), [allFiles, hideTests, isTest])
   const hiddenTests = mode === 'repository' && allFiles && listed ? allFiles.length - listed.length : nativeFiles.filter(isTest).length
 
   const changeMode = (next: TreeMode) => {
@@ -55,34 +62,38 @@ export function PrFiles({ route, settings }: { route: PrRoute; settings: Setting
   }
 
   const openFile = (path: string) => {
-    if (!changed.has(path)) return setViewing(path)
+    if (!changed.has(path)) return setOpened(path)
     closeViewer()
     void openDiff(path, `${prUrl(repoRef, prId)}?_a=files&path=${encodeURIComponent(path)}`)
   }
 
+  const hasOtherPrs = onlyMyChangesButton && ownership !== undefined && ownership.dependencies.length > 0
+
   return (
     <>
-      {filterButton && (
+      {filterButton && (repositoryTree || hideTestsButton || hasOtherPrs) && (
         <Slot anchor={filterButton} place="after" className="azx-files-toolbar">
-          <ModeSwitch mode={mode} onChange={changeMode} />
-          <HideToggle
-            icon="TestBeaker"
-            label="Hide tests"
-            what="tests"
-            title="Hide the files that match the test patterns in the settings"
-            on={settings.hideTests}
-            hidden={hiddenTests}
-            onChange={(hideTests) => void saveSettings({ hideTests })}
-          />
-          {ownership && ownership.dependencies.length > 0 && (
+          {repositoryTree && <ModeSwitch mode={mode} onChange={changeMode} />}
+          {hideTestsButton && (
+            <HideToggle
+              icon="TestBeaker"
+              label="Hide tests"
+              what="tests"
+              title="Hide the files that match the test patterns in the settings"
+              on={hideTests}
+              hidden={hiddenTests}
+              onChange={(on) => void saveSettings({ hideTests: on })}
+            />
+          )}
+          {hasOtherPrs && (
             <HideToggle
               icon="Contact"
               label="Only my changes"
               what="from other PRs"
               title="Hide the files that come from other pull requests merged into this one"
-              on={settings.hideOtherPrFiles}
+              on={hideOtherPrFiles}
               hidden={nativeFiles.filter(isTheirs).length}
-              onChange={(hideOtherPrFiles) => void saveSettings({ hideOtherPrFiles })}
+              onChange={(on) => void saveSettings({ hideOtherPrFiles: on })}
             />
           )}
         </Slot>
@@ -95,6 +106,7 @@ export function PrFiles({ route, settings }: { route: PrRoute; settings: Setting
               changed={changed}
               current={viewing ?? filePath}
               autoFocus={switched}
+              materialIcons={materialIcons}
               onOpen={openFile}
               onEscape={() => (viewing ? closeViewer() : changeMode('changes'))}
             />
@@ -106,7 +118,15 @@ export function PrFiles({ route, settings }: { route: PrRoute; settings: Setting
         </Slot>
       )}
       {viewing && pr && diffPane && (
-        <FileViewer key={viewing} pane={diffPane} repoRef={repoRef} commit={pr.sourceCommit} path={viewing} onClose={closeViewer} />
+        <FileViewer
+          key={viewing}
+          pane={diffPane}
+          repoRef={repoRef}
+          commit={pr.sourceCommit}
+          path={viewing}
+          materialIcons={materialIcons}
+          onClose={closeViewer}
+        />
       )}
     </>
   )
