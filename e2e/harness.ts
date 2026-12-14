@@ -10,7 +10,7 @@ export const LIVE = {
   repo: 'https://dev.azure.com/nekoiru/agentic-azure-devops/_git/repo-demo-02',
   /** Active. 3 changed files, 18 active threads, `workitem-5-create-beautiful-webpage` into `main`. */
   prId: 6,
-  authorId: 'e812a807-4726-792a-a119-8e643c43f071',
+  authorId: 'e812a807-4726-692a-a191-8e643c43f075',
 }
 
 const OUT_DIR = process.env.AZX_OUT_DIR ?? '.output'
