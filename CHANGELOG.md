@@ -1,0 +1,42 @@
+# Changelog
+
+## 0.1.0 (2026-12-14)
+
+
+### Features
+
+* add target branch, prompt, stack and filter tools to the PR page ([a2b32d1](https://github.com/cmglezpdev/azdo-browser-extension/commit/a2b32d1ac4dbbef409ac7ea6371c0c9297be1cf3))
+* answer at once in repositories with many open PRs ([8214b79](https://github.com/cmglezpdev/azdo-browser-extension/commit/8214b79a6a5815965a1c8f43bcf637cfbccb0ee1))
+* browse the whole repository and hide test files in the Files tab ([54b10ef](https://github.com/cmglezpdev/azdo-browser-extension/commit/54b10ef1a99eac7f3a84cd60c41fcbe55d9bce78))
+* build prompt text from comments and failed builds ([2f1a8f5](https://github.com/cmglezpdev/azdo-browser-extension/commit/2f1a8f56d0ea41238ff2105985a24a68ddb1b021))
+* close review bot summaries with an undo ([6050a7b](https://github.com/cmglezpdev/azdo-browser-extension/commit/6050a7b39947cde049ae059f659033e38fc660d5))
+* **file-icons:** show Material icons on files and folders ([2d2c6ad](https://github.com/cmglezpdev/azdo-browser-extension/commit/2d2c6adc360330b246950b1a4a1a3b823e51cd2f))
+* follow moved files in blame ([fb6efe2](https://github.com/cmglezpdev/azdo-browser-extension/commit/fb6efe2a214a08c67d6cb079afca6f921ab76dda))
+* look up Material icons and ship them in the build ([c75c4d3](https://github.com/cmglezpdev/azdo-browser-extension/commit/c75c4d320ff923ec4608c712962b4bdf41554f83))
+* **pr-list:** add comment excerpts, ages and direct stack dependencies ([807d9e0](https://github.com/cmglezpdev/azdo-browser-extension/commit/807d9e000a98f144e12d4b16ad5467353883326f))
+* **pr-list:** filter by tag, conflicts, open comments and last update ([d9a13d1](https://github.com/cmglezpdev/azdo-browser-extension/commit/d9a13d1fd98d2a36d3102bf80b39b2de6d6b9382))
+* **pr-list:** filter by tag, conflicts, open comments and last update ([396fade](https://github.com/cmglezpdev/azdo-browser-extension/commit/396fadeb46d29152dceac5d49b4b066496974b09))
+* **pr-list:** show open comments by author and stacked PRs in each row ([0654a8c](https://github.com/cmglezpdev/azdo-browser-extension/commit/0654a8c890f0507816d0738919bbcd75c4b34aa2))
+* **pr-page:** add a prompt for the merge conflicts ([dea2415](https://github.com/cmglezpdev/azdo-browser-extension/commit/dea2415d99cd15871cbcec3647687eb6b553660c))
+* **pr-page:** fold resolved comments and pushes on the overview ([#4](https://github.com/cmglezpdev/azdo-browser-extension/issues/4)) ([857cd5e](https://github.com/cmglezpdev/azdo-browser-extension/commit/857cd5e6a9c20631d78ac18a22a549653813d322))
+* say which version of a file each editor shows ([8b8bd69](https://github.com/cmglezpdev/azdo-browser-extension/commit/8b8bd69d99929f1e47eac9c5daf08d540864b994))
+* scaffold the extension with domain logic, API client and test harness ([75b2203](https://github.com/cmglezpdev/azdo-browser-extension/commit/75b2203045e6d549ff3999733e651fb26d72fbba))
+* **settings:** add the settings page ([277adde](https://github.com/cmglezpdev/azdo-browser-extension/commit/277adde3ebe9146636d71b4185e95dbfd2ccc09e))
+* **settings:** store each setting in parts that fit chrome.storage.sync ([5c0d075](https://github.com/cmglezpdev/azdo-browser-extension/commit/5c0d075cd9b4851ead60919867aafe8260be870f))
+* **settings:** turn each feature on or off ([#7](https://github.com/cmglezpdev/azdo-browser-extension/issues/7)) ([705d575](https://github.com/cmglezpdev/azdo-browser-extension/commit/705d5759983bd90f74a2b859f6c7adf7efdc982f))
+* show blame while the pull request loads and follow the version on screen ([0e89175](https://github.com/cmglezpdev/azdo-browser-extension/commit/0e89175ea859c036023577cbd6d3749946e42614))
+* show Material icons on files and folders ([68f2e37](https://github.com/cmglezpdev/azdo-browser-extension/commit/68f2e3787faba2889ddbaf649d3b25c3525b27b1))
+* show who last changed a line, and mark lines from other PRs ([caacef4](https://github.com/cmglezpdev/azdo-browser-extension/commit/caacef433fd6c99f20538dca718ea358e8b43dbb))
+* use the same icons in the Repository tree ([a0aac4d](https://github.com/cmglezpdev/azdo-browser-extension/commit/a0aac4da7589469fd4d12dd4e287dc0bc7781404))
+* **waiting-on:** list the pull requests that a pull request waits on ([#3](https://github.com/cmglezpdev/azdo-browser-extension/issues/3)) ([92eeb14](https://github.com/cmglezpdev/azdo-browser-extension/commit/92eeb1461ef9a59ce564e61deff33e874af15bc4))
+
+
+### Bug Fixes
+
+* read failures of builds that never started and logs by id ([0ef4f82](https://github.com/cmglezpdev/azdo-browser-extension/commit/0ef4f82f6f9b045d7f21152cfd87e6afd024c79f))
+* read the new address after a navigation, not the old one ([8dc836d](https://github.com/cmglezpdev/azdo-browser-extension/commit/8dc836dede1b640d93a339a1217ad4165f8982c5))
+
+
+### Performance Improvements
+
+* trace blame in runs of lines, and say which lines are settled ([4fbab4c](https://github.com/cmglezpdev/azdo-browser-extension/commit/4fbab4cb87f73f4f703a971110414a09a6b6ab27))
