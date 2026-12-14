@@ -28,6 +28,7 @@ Every feature is on at first. You can turn each one off in the [settings](#setti
 | **Change the target branch** | Search for a branch and confirm, without leaving the header. |
 | **Close bot summaries** | Closes a review bot's "has reviewed your changes" and summary comments, with an undo. It never closes a finding, and never closes again what you reopened. By default it acts only on pull requests you created. |
 | **Merge order** | Shows the open pull requests tied to this one, in the order to merge them. It says how each one is tied to yours and how many commits you are behind. |
+| **Waiting on** | A section in the sidebar lists the pull requests that this one waits on, with their live status. They can be in another organization. The list is every pull request that the author links to, in the description or in a comment. To change it, edit that text. The X hides one in your browser only, and the **hidden** line at the bottom brings it back. |
 | **Prompt for a failing build** | **Copy prompt** copies the errors of the failing build, ready to paste into a coding agent. |
 | **Prompt for the comments** | Copies every active comment from other people with its file, line, replies and link. Each open comment also has its own copy button. |
 | **Prompt for the conflicts** | Copies the files in conflict and what each branch did to them. |
@@ -95,6 +96,8 @@ After a new build, click the reload arrow on the extension's card, then reload t
 ## Privacy
 
 The extension talks only to Azure DevOps, with the session of your browser. It has no server and no tracking. Your settings are in the browser's own sync storage.
+
+The **Waiting on** section writes nothing to the pull request. What you hide there is saved in this browser only. When a linked pull request is in another organization, the extension reads it from there, with your sign-in to that organization.
 
 ## Status
 

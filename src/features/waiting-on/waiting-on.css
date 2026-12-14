@@ -1,0 +1,23 @@
+.azx-waiting ul { margin: 0; padding: 0; list-style: none; }
+
+/* The insets and lines of the rows in the Work items section. */
+.azx-waiting-row { gap: 8px; align-items: flex-start; padding: 8px 12px 8px 15px; }
+.azx-waiting li + li, .azx-waiting .azx-waiting-fold, .azx-waiting-fold + ul { border-top: 1px solid var(--component-grid-cell-bottom-border-color, rgba(234, 234, 234, 1)); }
+.azx-waiting-row .bolt-status { margin-top: 2px; }
+.azx-waiting-text { min-width: 0; line-height: 20px; }
+.azx-waiting-link { display: block; }
+
+.azx-waiting-sign-in { gap: 8px; padding: 8px 12px 8px 15px; }
+
+.azx-waiting-fold {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  padding: 8px 15px;
+  border: 0;
+  background: none;
+  font-family: inherit;
+  text-align: left;
+  cursor: pointer;
+}

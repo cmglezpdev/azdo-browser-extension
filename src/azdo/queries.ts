@@ -1,5 +1,5 @@
 import { QueryClient, useInfiniteQuery, useQueries, useQuery } from '@tanstack/react-query'
-import { useEffect, useMemo } from 'react'
+import { useEffect, useMemo, useRef } from 'react'
 import { joinHistory, traceLines, type Origin } from '@/domain/blame'
 import type { Commit, PullRequest, RepoRef, Thread } from '@/domain/model'
 import { classifyFiles, type FileOwner } from '@/domain/ownership'
@@ -7,6 +7,7 @@ import { buildStack, type Dependency, type PrCommits, type Stack } from '@/domai
 import * as azdo from './client'
 import { cachedPrCommits } from './commitCache'
 import { firstStep, readStep, type FileVersion } from './history'
+import { getPullRequestFromOtherOrg } from './otherOrg'
 
 export type { FileVersion }
 
@@ -33,9 +34,42 @@ export const keys = {
 export const useMe = (orgUrl: string, enabled = true) =>
   useQuery({ queryKey: keys.me(orgUrl), queryFn: () => azdo.getMe(orgUrl), ...FOREVER, enabled })
 
-const prQuery = (repoRef: RepoRef, prId: number) => ({ queryKey: keys.pr(repoRef, prId), queryFn: () => azdo.getPullRequest(repoRef, prId) })
+const prQuery = (repoRef: RepoRef, prId: number) => ({
+  queryKey: keys.pr(repoRef, prId),
+  queryFn: () => (new URL(repoRef.orgUrl).origin === location.origin ? azdo.getPullRequest : getPullRequestFromOtherOrg)(repoRef, prId),
+})
 
 export const usePullRequest = (repoRef: RepoRef, prId: number, enabled = true) => useQuery({ ...prQuery(repoRef, prId), enabled })
+
+export type PrState =
+  | { kind: 'loading' }
+  | { kind: 'known'; pr: PullRequest }
+  | { kind: 'signed-out' }
+  | { kind: 'failed'; status: number | null }
+
+function toPrState({ data, error }: { data?: PullRequest; error: Error | null }): PrState {
+  // The data that an error leaves behind is old.
+  if (error) {
+    const status = error instanceof azdo.AzdoError ? error.status : null
+    return status === 401 ? { kind: 'signed-out' } : { kind: 'failed', status }
+  }
+  return data ? { kind: 'known', pr: data } : { kind: 'loading' }
+}
+
+export function usePrStates(prs: { repoRef: RepoRef; prId: number }[]): PrState[] {
+  const queries = prs.map(({ repoRef, prId }) => prQuery(repoRef, prId))
+  const settled = useRef(new Map<string, PrState>())
+  const states = useQueries({ queries }).map((result, index): [string, PrState] => {
+    const key = JSON.stringify(queries[index]!.queryKey)
+    const state = toPrState(result)
+    // A query that failed forgets its error while it runs again. Its row must not blink on each return to the tab.
+    return [key, state.kind === 'loading' ? (settled.current.get(key) ?? state) : state]
+  })
+  useEffect(() => {
+    settled.current = new Map(states)
+  })
+  return states.map(([, state]) => state)
+}
 
 const threadsQuery = (repoRef: RepoRef, prId: number) => ({ queryKey: keys.threads(repoRef, prId), queryFn: () => azdo.getThreads(repoRef, prId) })
 

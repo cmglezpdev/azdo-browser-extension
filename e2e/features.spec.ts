@@ -70,6 +70,7 @@ const VISITS: Visit[] = [
       button(page, 'Copy target branch'),
       button(page, 'Change target branch'),
       page.getByRole('navigation', { name: 'Merge order' }),
+      page.getByRole('list', { name: 'Waiting on' }).getByRole('link', { name: /^!7 / }),
       page.locator('.repos-pr-header').getByRole('button', { name: 'Copy prompt' }),
       page.locator('.repos-discussion-thread').getByRole('button', { name: 'Copy prompt' }),
     ],

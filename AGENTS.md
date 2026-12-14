@@ -16,6 +16,7 @@ A Chromium extension that improves the pull request and file pages of Azure DevO
 | `src/azdo/client.ts` | Every Azure DevOps call. Parses raw JSON into domain types here and nowhere else. |
 | `src/azdo/history.ts` | Reads a file's history for blame, and follows it through moves. |
 | `src/azdo/commitCache.ts` | Keeps the commits of open PRs between page loads. |
+| `src/azdo/otherOrg.ts` | Reads pull requests of another organization through the service worker. Holds both ends of the message. |
 | `src/azdo/queries.ts` | React Query hooks. The only cache in memory. Two features that need the same data use the same hook. |
 | `src/app/` | Routing, settings, `features.ts` with the table of features, toasts, `dom.tsx` with `useAnchors` and `Slot`, and `hiddenRows.ts` to hide rows of native lists. |
 | `src/bridge/` | The script in the page's own world, and the attributes and events it shares with the rest. |

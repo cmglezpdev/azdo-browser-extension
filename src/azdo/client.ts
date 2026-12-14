@@ -36,7 +36,8 @@ async function request<T>(url: string, init: { method?: string; body?: unknown; 
   return (init.lane ?? main)(async () => {
     const response = await fetch(url, {
       method: init.method ?? 'GET',
-      credentials: 'same-origin',
+      // The service worker reads other organizations, where `same-origin` would send no cookies.
+      credentials: 'include',
       headers: {
         accept: init.accept ?? 'application/json',
         'content-type': 'application/json',
@@ -94,6 +95,7 @@ export async function getMe(orgUrl: string): Promise<{ id: string; name: string 
 interface RawPullRequest {
   pullRequestId: number
   title: string
+  description?: string
   status: PullRequest['status']
   mergeStatus?: string
   /** Left out when there are none. */
@@ -112,6 +114,7 @@ const toPullRequest = (repoRef: RepoRef, raw: RawPullRequest): PullRequest => ({
   repoId: raw.repository.id,
   projectId: raw.repository.project.id,
   title: raw.title,
+  description: raw.description ?? '',
   status: raw.status,
   tags: (raw.labels ?? []).filter((label) => label.active).map((label) => label.name),
   hasConflicts: raw.mergeStatus === 'conflicts',

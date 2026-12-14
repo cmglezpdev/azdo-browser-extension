@@ -32,6 +32,8 @@ export interface PullRequest {
   repoId: string
   projectId: string
   title: string
+  /** Azure DevOps cuts this at 400 characters in a list of pull requests. */
+  description: string
   status: 'active' | 'completed' | 'abandoned'
   tags: string[]
   hasConflicts: boolean
