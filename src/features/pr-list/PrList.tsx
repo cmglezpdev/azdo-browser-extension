@@ -1,6 +1,46 @@
-import type { RepoRef } from '@/domain/model'
+import { useAnchors, useDomValue } from '@/app/dom'
 import type { Settings } from '@/app/settings'
+import { useMe, useStack } from '@/azdo/queries'
+import type { RepoRef } from '@/domain/model'
+import { OpenThreads } from './OpenThreads'
+import { StackPills } from './StackPills'
+import './pr-list.css'
 
-export function PrList(_props: { repoRef: RepoRef; settings: Settings }) {
-  return null
+const COMMENT_COUNT = '.repos-pr-list [role="row"] .repos-pr-list-comment-count'
+const TITLE = '.repos-pr-list [role="row"] .bolt-table-two-line-cell .body-l'
+
+export function PrList({ repoRef, settings }: { repoRef: RepoRef; settings: Settings }) {
+  return (
+    <>
+      <Comments repoRef={repoRef} bots={settings.reviewBots} />
+      <Stacks repoRef={repoRef} />
+    </>
+  )
+}
+
+function Comments({ repoRef, bots }: { repoRef: RepoRef; bots: string[] }) {
+  const counts = useAnchors(COMMENT_COUNT)
+  const me = useMe(repoRef.orgUrl)
+  // Azure DevOps drops other columns in a narrow window, so this one's position changes.
+  const column = useDomValue(() => {
+    const cell = document.querySelector(COMMENT_COUNT)?.closest('[role="gridcell"]')
+    return cell ? [...cell.parentElement!.children].indexOf(cell) + 1 : null
+  })
+  // Until the user is known, their own notes would look like review comments.
+  if (me.isPending) return null
+  return (
+    <>
+      {column && <style>{`.repos-pr-list > colgroup > col:nth-child(${column}) { width: 12.5rem !important; }`}</style>}
+      {counts.map((count, index) => (
+        <OpenThreads key={index} count={count} repoRef={repoRef} meId={me.data?.id ?? null} bots={bots} />
+      ))}
+    </>
+  )
+}
+
+function Stacks({ repoRef }: { repoRef: RepoRef }) {
+  const titles = useAnchors(TITLE)
+  const repoStack = useStack(repoRef)
+  if (!repoStack) return null
+  return titles.map((title, index) => <StackPills key={index} title={title} repoRef={repoRef} repoStack={repoStack} />)
 }

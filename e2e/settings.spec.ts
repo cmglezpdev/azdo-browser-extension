@@ -1,0 +1,139 @@
+import type { BrowserContext, Page } from '@playwright/test'
+import { DEFAULT_PROMPTS } from '../src/domain/prompts'
+import { expect, test } from './harness'
+
+async function openSettings(context: BrowserContext, page: Page) {
+  const worker = context.serviceWorkers()[0] ?? (await context.waitForEvent('serviceworker'))
+  await page.goto(new URL('/options.html', worker.url()).href)
+  await expect(page.getByRole('heading', { name: 'Refined AzDO' })).toBeVisible()
+}
+
+const saved = (page: Page) => expect(page.getByRole('status').filter({ hasText: /^Saved$/ })).toBeVisible()
+const prompt = (page: Page, name: string) => page.getByRole('article', { name, exact: true })
+const promptText = (page: Page, name: string) => prompt(page, name).getByRole('textbox', { name: 'Prompt' })
+
+test('every setting shows its default, and a change is still there after a reload', async ({ context, page }) => {
+  await openSettings(context, page)
+  const bots = page.getByLabel('Bot names')
+  const active = page.getByRole('checkbox', { name: 'Show active comments first' })
+  await expect(bots).toHaveValue('Cursor')
+  await expect(page.getByRole('radio', { name: 'Only on my pull requests' })).toBeChecked()
+  await expect(active).toBeChecked()
+  await expect(page.getByLabel('Test files')).toHaveValue(/\*\*\/\*\.test\.\*/)
+
+  await bots.click()
+  await page.keyboard.press('End')
+  await page.keyboard.type('\nReview Bot \n')
+  await expect(bots).toHaveValue('Cursor\nReview Bot \n')
+  await page.getByRole('radio', { name: 'Off' }).check()
+  await active.uncheck()
+  await page.getByLabel('Test files').fill('**/*.check.ts')
+  await saved(page)
+
+  await page.reload()
+  await expect(bots).toHaveValue('Cursor\nReview Bot')
+  await expect(page.getByRole('radio', { name: 'Off' })).toBeChecked()
+  await expect(active).not.toBeChecked()
+  await expect(page.getByLabel('Test files')).toHaveValue('**/*.check.ts')
+  await page.getByRole('button', { name: 'Reset to defaults' }).click()
+  await expect(page.getByLabel('Test files')).toHaveValue(/\*\*\/tests\/\*\*/)
+})
+
+test('prompts can be added, filled with values, removed and reset', async ({ context, page }) => {
+  await openSettings(context, page)
+  const last = DEFAULT_PROMPTS.at(-1)!
+  await prompt(page, last.label).getByRole('button', { name: 'title' }).click()
+  await expect(promptText(page, last.label)).toHaveValue(`${last.template}{{title}}`)
+
+  await page.getByRole('button', { name: 'Add prompt' }).click()
+  await prompt(page, 'New prompt').getByRole('textbox', { name: 'Name' }).fill('Explain')
+  const added = prompt(page, 'Explain')
+  await expect(added.getByRole('group', { name: 'Insert a value' }).getByRole('button')).toHaveText([
+    'prUrl',
+    'title',
+    'sourceBranch',
+    'targetBranch',
+    'comment',
+  ])
+  await promptText(page, 'Explain').fill('Explain this: ')
+  await added.getByRole('button', { name: 'comment' }).click()
+  await page.keyboard.type(' Thanks.')
+  await expect(promptText(page, 'Explain')).toHaveValue('Explain this: {{comment}} Thanks.')
+
+  await added.getByLabel('Used for').selectOption('A failing build')
+  await expect(added.getByRole('button', { name: 'failures' })).toBeVisible()
+  await expect(added.getByText('{{comment}} will stay as plain text here')).toBeVisible()
+  await saved(page)
+  await page.reload()
+  await expect(promptText(page, 'Explain')).toHaveValue('Explain this: {{comment}} Thanks.')
+  await expect(added.getByLabel('Used for')).toHaveValue('failing-build')
+
+  const first = DEFAULT_PROMPTS[0]!
+  await prompt(page, first.label).getByRole('button', { name: 'Remove' }).click()
+  await expect(prompt(page, first.label)).toHaveCount(0)
+  await page.getByRole('button', { name: 'Undo' }).click()
+  await expect(page.getByRole('article').first()).toHaveAccessibleName(first.label)
+
+  await page.getByRole('button', { name: 'Reset to defaults' }).click()
+  await expect(page.getByRole('article')).toHaveCount(DEFAULT_PROMPTS.length)
+  await expect(added).toHaveCount(0)
+})
+
+test('a prompt far over 8 KB survives, and gets shorter again', async ({ context, page }) => {
+  const long = `<b>"quoted" \\ back\\slash</b> 🚀 revisión ${'<tag attr="x">\n'.repeat(1500)}end`
+  const name = DEFAULT_PROMPTS[1]!.label
+  await openSettings(context, page)
+  await promptText(page, name).fill(long)
+  await saved(page)
+  await page.reload()
+  await expect(promptText(page, name)).toHaveValue(long)
+
+  await promptText(page, name).fill('short')
+  await saved(page)
+  await page.reload()
+  await expect(promptText(page, name)).toHaveValue('short')
+  await expect(page.getByRole('article')).toHaveCount(DEFAULT_PROMPTS.length)
+})
+
+test('a prompt that does not fit at all says so and keeps the text', async ({ context, page }) => {
+  const name = DEFAULT_PROMPTS[1]!.label
+  await openSettings(context, page)
+  await promptText(page, name).fill('x'.repeat(120_000))
+  await expect(page.getByRole('status').filter({ hasText: /^Not saved\. .*quota/i })).toBeVisible()
+  await expect(promptText(page, name)).toHaveValue(/^x{120000}$/)
+  await promptText(page, name).fill('fits')
+  await saved(page)
+})
+
+test('fast typing is never lost, and stays under the write limit', async ({ context, page }) => {
+  await openSettings(context, page)
+  const name = DEFAULT_PROMPTS[0]!.label
+  const text = 'Find the root cause first. '.repeat(8)
+  await promptText(page, name).fill('')
+  await page.evaluate(() => {
+    const seen = window as unknown as { writes: number; chrome: { storage: { sync: { onChanged: { addListener(run: () => void): void } } } } }
+    seen.writes = 0
+    seen.chrome.storage.sync.onChanged.addListener(() => seen.writes++)
+  })
+  await promptText(page, name).pressSequentially(text, { delay: 15 })
+  await expect(promptText(page, name)).toHaveValue(text)
+  await saved(page)
+  expect(await page.evaluate(() => (window as unknown as { writes: number }).writes)).toBeLessThan(5)
+
+  await promptText(page, name).press('End')
+  await page.keyboard.type('Last words')
+  await page.reload()
+  await expect(promptText(page, name)).toHaveValue(`${text}Last words`)
+})
+
+test('two settings pages changing different settings keep both changes', async ({ context, page }) => {
+  await openSettings(context, page)
+  const other = await context.newPage()
+  await openSettings(context, other)
+  await page.getByLabel('Bot names').fill('Cursor\nCodeRabbit')
+  await other.getByRole('radio', { name: 'Off' }).check()
+  await saved(page)
+  await saved(other)
+  await expect(page.getByRole('radio', { name: 'Off' })).toBeChecked()
+  await expect(other.getByLabel('Bot names')).toHaveValue('Cursor\nCodeRabbit')
+})
