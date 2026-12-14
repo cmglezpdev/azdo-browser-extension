@@ -48,7 +48,23 @@ It is not affiliated with Microsoft.
 
 ## Install
 
-You need [Node.js](https://nodejs.org) and [pnpm](https://pnpm.io). The extension is not in the Chrome Web Store.
+The extension is not in the Chrome Web Store. Install it from the zip of a release, or build it yourself.
+
+### From a release
+
+1. Download `azdo-browser-extension-<version>-chrome.zip` from the [latest release](https://github.com/cmglezpdev/azdo-browser-extension/releases/latest).
+2. Unzip it into a folder that you keep. The browser loads the extension from there every time it starts.
+3. Open `brave://extensions`, `chrome://extensions` or `edge://extensions`, and turn on **Developer mode**.
+4. Click **Load unpacked** and choose that folder.
+5. Click the extension's icon to open its settings.
+
+To update, replace the contents of the same folder with the contents of the new zip. Click the reload arrow on the extension's card, then reload the Azure DevOps tab.
+
+Keep the same folder, because the browser gives an unpacked extension its ID from the folder's path. In another folder the extension gets a new ID and starts with empty settings.
+
+### From source
+
+You need [Node.js](https://nodejs.org) and [pnpm](https://pnpm.io).
 
 ```sh
 git clone https://github.com/cmglezpdev/azdo-browser-extension.git
@@ -89,8 +105,27 @@ This is an early version. The browser tests run against live public Azure DevOps
 | `pnpm typecheck` | Checks the types. |
 | `pnpm test` | Runs the unit tests. |
 | `pnpm e2e` | Builds the extension and runs the browser tests. |
+| `pnpm zip` | Builds the same zip as a release, in `.output`. |
 
 See [AGENTS.md](AGENTS.md) for the layout and the rules of the code.
+
+### Releases
+
+The commits on `main` decide the next version and its changelog:
+
+| Commit | Next version after 0.1.0 | In `CHANGELOG.md` |
+| --- | --- | --- |
+| `fix:` or `perf:` | 0.1.1 | Yes |
+| `feat:` | 0.2.0 | Yes |
+| Breaking, such as `feat!:` | 0.2.0. After 1.0.0 it is 2.0.0. | Yes |
+| `docs:`, `chore:`, `refactor:`, `test:` or `ci:` | No new version | No |
+
+1. After each push to `main`, the Release workflow opens or updates a pull request named `chore(main): release <version>`. It holds the new version and the changelog.
+2. Merge that pull request when you want to release. The workflow then tags the version and publishes a GitHub Release with the notes and the zip.
+
+Merge your other pull requests with **Squash and merge**, so each one is one line in the changelog. With a merge commit, the changelog lists the pull request's title a second time, and it misses commits that are older than the last release.
+
+Never edit the version in `package.json` or `CHANGELOG.md` by hand. The workflow writes both.
 
 ## License
 

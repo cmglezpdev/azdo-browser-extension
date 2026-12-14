@@ -1,0 +1,42 @@
+name: Release
+
+on:
+  push:
+    branches: [main]
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+      pull-requests: write
+      issues: write
+    steps:
+      - uses: actions/checkout@v7.0.1
+        with:
+          persist-credentials: false
+      - uses: pnpm/action-setup@v6.1.1
+        with:
+          version: 12
+      - uses: actions/setup-node@v7.2.0
+        with:
+          node-version: 26
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm typecheck
+      - run: pnpm test
+      - run: pnpm zip
+      - uses: googleapis/release-please-action@v5.0.0
+      # The action's `release_created` output is not enough. It is empty when a failed upload is
+      # rerun, or when the run of a later merge created this commit's release. The tag is right in
+      # both cases. It does not exist before the first release, and that is not an error.
+      - name: Attach the zip to this commit's release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          tag="v$(jq -r .version package.json)"
+          if [ "$(gh api "repos/$GITHUB_REPOSITORY/commits/refs/tags/$tag" --jq .sha)" = "$GITHUB_SHA" ]; then
+            gh release upload "$tag" .output/*.zip --clobber
+          else
+            echo "$tag is not a release of this commit, so there is no zip to attach."
+          fi
