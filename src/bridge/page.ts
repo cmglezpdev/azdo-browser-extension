@@ -1,18 +1,33 @@
 import { fibers } from './fibers'
 import { closeFile, showFile } from './fileView'
-import { ATTR, CODE_EDITOR, DELETED_BLOCK, DIFF_CARD, TREE, TREE_ROW, type Requests } from './protocol'
+import { ATTR, CODE_EDITOR, DELETED_BLOCK, DIFF_CARD, FILE_ROW, TREE, type Requests } from './protocol'
 
 /* Runs in the page's world. Keep it small: everything that can live in the content script should. */
 
-function describeTreeRow(row: Element) {
-  for (const { memoizedProps } of fibers(row)) {
-    const data = memoizedProps?.data as { path?: string; isFolder?: boolean; thread?: unknown } | undefined
-    if (typeof data?.path !== 'string') continue
-    setAttribute(row, ATTR.path, data.path)
-    setAttribute(row, ATTR.isFolder, String(Boolean(data.isFolder)))
-    setAttribute(row, ATTR.isComment, String(Boolean(data.thread)))
-    return
+interface FileRow {
+  path: string
+  isFolder?: boolean
+  isSubmodule?: boolean
+  thread?: unknown
+}
+
+/** A tree has it as `data`, a table as `item`. The next element out holds all the rows, so what is above it is not about this one. */
+function findFileRow(row: Element): FileRow | null {
+  for (const { memoizedProps, stateNode } of fibers(row)) {
+    if (stateNode instanceof Element && stateNode !== row) return null
+    for (const value of [memoizedProps?.data, memoizedProps?.item]) {
+      if (typeof (value as Partial<FileRow> | undefined)?.path === 'string') return value as FileRow
+    }
   }
+  return null
+}
+
+function describeFileRow(row: Element) {
+  const file = findFileRow(row)
+  setAttribute(row, ATTR.path, file?.path)
+  setAttribute(row, ATTR.isFolder, file ? String(Boolean(file.isFolder)) : undefined)
+  setAttribute(row, ATTR.isSubmodule, file?.isSubmodule ? 'true' : undefined)
+  setAttribute(row, ATTR.isComment, file ? String(Boolean(file.thread)) : undefined)
 }
 
 interface Changes {
@@ -158,7 +173,7 @@ function setAttribute(element: Element, name: string, value: string | undefined)
 
 function describePage() {
   document.querySelectorAll(TREE).forEach(describeTree)
-  document.querySelectorAll(TREE_ROW).forEach(describeTreeRow)
+  document.querySelectorAll(FILE_ROW).forEach(describeFileRow)
   document.querySelectorAll(CODE_EDITOR).forEach(describeEditor)
   document.querySelectorAll(DIFF_CARD).forEach(describeDiffCard)
 }

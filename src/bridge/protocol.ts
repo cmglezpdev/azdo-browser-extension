@@ -4,9 +4,11 @@
  * events whose `detail` is a JSON string, because objects do not cross between the two worlds.
  */
 export const ATTR = {
-  /** On a row of the changed-files tree: the repo path of its file or folder. Elsewhere: see `commit`. */
+  /** On a row of a file tree or file table: the repo path of its file or folder. Elsewhere: see `commit`. */
   path: 'data-azx-path',
   isFolder: 'data-azx-folder',
+  /** On a row for a submodule. It looks like a folder, but it changes, hides and opens like a file. */
+  isSubmodule: 'data-azx-submodule',
   /** On a tree row that shows a comment. Its path is the file above it. */
   isComment: 'data-azx-comment',
   /** On the changed-files tree: a JSON list of the files in it, with those it has not drawn yet. */
@@ -27,6 +29,8 @@ export const ATTR = {
 
 export const TREE = '.repos-changes-explorer-tree'
 export const TREE_ROW = `${TREE} tr[role=row]`
+/** A row for a file or folder in any tree, or in the table of Repos > Files. The trees of a commit and of two branches have the role `treeitem`. */
+export const FILE_ROW = '.repos-file-explorer-tree tr:is([role=row], [role=treeitem]), .repos-files-hub-page tbody tr[role=row]'
 /** Any editor of the Files tab. Azure DevOps shows an added or deleted file in a plain editor, not a diff. */
 export const CODE_EDITOR = '.vss-base-editor:has(> .monaco-diff-editor, > .monaco-editor)'
 /** One file in the list of all changed files. */

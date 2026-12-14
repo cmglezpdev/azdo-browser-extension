@@ -5,7 +5,7 @@ import { repoUrl } from '@/app/route'
 import { getFileText } from '@/azdo/client'
 import { ATTR, send } from '@/bridge/protocol'
 import type { RepoRef } from '@/domain/model'
-import { fileIcon } from './fileIcon'
+import { FileIcon } from '@/features/file-icons/FileIcon'
 import { Icon } from './Icon'
 
 interface FileViewerProps {
@@ -50,7 +50,7 @@ export function FileViewer({ pane, repoRef, commit, path, onClose }: FileViewerP
     <Slot anchor={pane} place="append" className="azx-file-viewer">
       <section aria-label={path}>
         <header>
-          <Icon name={fileIcon(path)} className="medium" />
+          <FileIcon path={path} kind="file" />
           <h2 title={path}>
             <span className="azx-file-folder">{path.slice(0, nameStart)}</span>
             <span className="azx-file-name">{path.slice(nameStart)}</span>

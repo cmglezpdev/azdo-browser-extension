@@ -1,0 +1,12 @@
+[data-azx-icon] {
+  box-sizing: border-box;
+  flex: none;
+  width: 16px;
+  height: 16px;
+  background: var(--azx-icon) center / 16px no-repeat;
+}
+[data-azx-background='light'] [data-azx-icon] { background-image: var(--azx-icon-light); }
+[data-azx-icon]::before { content: none !important; }
+
+/* A diff card draws its icon small, in a grey circle. */
+.repos-change-summary-file-icon[data-azx-icon] { width: 24px; height: 24px; padding: 0; border-radius: 0; background-color: transparent; background-size: 20px; }

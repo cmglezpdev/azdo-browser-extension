@@ -3,6 +3,7 @@ import { Component, type ReactNode } from 'react'
 import { queryClient } from '@/azdo/queries'
 import { AutoClose } from '@/features/auto-close/AutoClose'
 import { Blame } from '@/features/blame/Blame'
+import { StockIcons } from '@/features/file-icons/StockIcons'
 import { PrFiles } from '@/features/pr-files/PrFiles'
 import { PrList } from '@/features/pr-list/PrList'
 import { PrPage } from '@/features/pr-page/PrPage'
@@ -18,6 +19,9 @@ export function App({ href }: { href: string }) {
   return (
     <QueryClientProvider client={queryClient}>
       <ToastProvider>
+        <Contained>
+          <StockIcons />
+        </Contained>
         <Features route={parseRoute(href)} settings={settings} />
       </ToastProvider>
     </QueryClientProvider>
