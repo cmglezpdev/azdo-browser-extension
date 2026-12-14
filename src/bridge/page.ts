@@ -1,5 +1,5 @@
 import { closeFile, showFile } from './fileView'
-import { ATTR, DIFF_EDITOR, TREE_ROW, type Requests } from './protocol'
+import { ATTR, CODE_EDITOR, DELETED_BLOCK, DIFF_CARD, TREE_ROW, type Requests } from './protocol'
 
 /* Runs in the page's world. Keep it small: everything that can live in the content script should. */
 
@@ -25,33 +25,120 @@ function describeTreeRow(row: Element) {
   }
 }
 
-interface DiffEditorComponent {
-  editor: { getModifiedEditor(): { deltaDecorations(old: string[], next: unknown[]): string[] } }
+interface Model {
+  getLineCount(): number
+  getLineContent(line: number): string
 }
 
-function findDiffEditor(element: Element): { component: DiffEditorComponent; props: Record<string, unknown> } | null {
-  const child = element.querySelector('.monaco-diff-editor')
-  if (!child) return null
+interface CodeEditor {
+  getModel(): Model | null
+  deltaDecorations(old: string[], next: unknown[]): string[]
+}
+
+interface DiffEditor {
+  getOriginalEditor(): CodeEditor
+  getModifiedEditor(): CodeEditor
+  getLineChanges(): { originalStartLineNumber: number; originalEndLineNumber: number }[] | null
+}
+
+type Props = Record<string, unknown>
+
+interface Editor {
+  /** The right side of a diff, or the only side. */
+  right: CodeEditor
+  diff: DiffEditor | null
+  props: Props
+}
+
+function findEditor(element: Element): Editor | null {
   for (const { stateNode, memoizedProps } of fibers(element)) {
-    const component = stateNode as DiffEditorComponent | null
-    if (component?.editor && memoizedProps) return { component, props: memoizedProps }
+    const editor = (stateNode as { editor?: CodeEditor | DiffEditor } | null)?.editor
+    if (!editor || !memoizedProps) continue
+    return 'getModifiedEditor' in editor
+      ? { right: editor.getModifiedEditor(), diff: editor, props: memoizedProps }
+      : { right: editor, diff: null, props: memoizedProps }
   }
   return null
 }
 
-function describeDiffEditor(element: Element) {
-  const content = findDiffEditor(element)?.props.modifiedContent as { contentUri?: string } | undefined
-  const commit = /\/GC([0-9a-f]{40})\//.exec(content?.contentUri ?? '')?.[1]
-  if (commit) setAttribute(element, ATTR.commit, commit)
-  else element.removeAttribute(ATTR.commit)
+interface Version {
+  path: string
+  commit: string
 }
 
-const setAttribute = (element: Element, name: string, value: string) =>
-  element.getAttribute(name) === value || element.setAttribute(name, value)
+function parseVersion(uri: string | undefined): Version | null {
+  const match = /^inmemory:\/\/model\/git\/[^/]+\/GC([0-9a-f]{40})(\/.*)$/.exec(uri ?? '')
+  return match ? { commit: match[1]!, path: decodeURI(match[2]!) } : null
+}
+
+/** The editor gets the left side as bare text. A component above it also knows which version that text is. */
+function originalVersion(element: Element, text: unknown): Version | null {
+  for (const { memoizedProps } of fibers(element)) {
+    const original = memoizedProps?.originalContent as { content?: string; resourceUri?: string } | undefined
+    if (original?.resourceUri && original.content === text) return parseVersion(original.resourceUri)
+  }
+  return null
+}
+
+function describeVersions(element: Element, right: Version | null, left: Version | null) {
+  setAttribute(element, ATTR.path, right?.path)
+  setAttribute(element, ATTR.commit, right?.commit)
+  setAttribute(element, ATTR.originalPath, left?.path)
+  setAttribute(element, ATTR.originalCommit, left?.commit)
+}
+
+function describeEditor(element: Element) {
+  const editor = findEditor(element)
+  const content = (editor?.props.modifiedContent ?? editor?.props.content) as { contentUri?: string } | undefined
+  describeVersions(element, parseVersion(content?.contentUri), editor?.diff ? originalVersion(element, editor.props.originalContent) : null)
+  const model = editor?.right.getModel()
+  setAttribute(element, ATTR.lineCount, model ? String(countLines(model)) : undefined)
+  if (editor?.diff) describeDeletedBlocks(element, editor.diff)
+}
+
+/** As git counts: the line break at the end of the last line does not start another one. */
+function countLines(model: Model): number {
+  const count = model.getLineCount()
+  return model.getLineContent(count) === '' ? count - 1 : count
+}
+
+/** An inline diff draws the deleted lines without their numbers. */
+function describeDeletedBlocks(element: Element, diff: DiffEditor) {
+  const blocks = [...element.querySelectorAll(DELETED_BLOCK)]
+  if (blocks.every((block) => block.hasAttribute(ATTR.originalLine))) return
+  const original = diff.getOriginalEditor().getModel()
+  const deletions = (diff.getLineChanges() ?? []).filter((change) => change.originalEndLineNumber > 0)
+  const matches =
+    original !== null &&
+    blocks.length === deletions.length &&
+    blocks.every((block, index) => {
+      const { originalStartLineNumber: start, originalEndLineNumber: end } = deletions[index]!
+      const firstLine = block.children[0]?.textContent?.replaceAll('\u00a0', ' ').trim()
+      return block.children.length === end - start + 1 && firstLine === original.getLineContent(start).replaceAll('\u00a0', ' ').trim()
+    })
+  blocks.forEach((block, index) => setAttribute(block, ATTR.originalLine, matches ? String(deletions[index]!.originalStartLineNumber) : undefined))
+}
+
+function describeDiffCard(element: Element) {
+  for (const { memoizedProps } of fibers(element)) {
+    const change = memoizedProps?.change as { path?: string; sourcePath?: string; commitId?: string } | undefined
+    if (!change?.path) continue
+    const base = /^GC([0-9a-f]{40})$/.exec(String(memoizedProps!.compareVersion))?.[1]
+    const right = change.commitId ? { path: change.path, commit: change.commitId } : null
+    describeVersions(element, right, base ? { path: change.sourcePath || change.path, commit: base } : null)
+    return
+  }
+}
+
+function setAttribute(element: Element, name: string, value: string | undefined) {
+  if (value === undefined) element.removeAttribute(name)
+  else if (element.getAttribute(name) !== value) element.setAttribute(name, value)
+}
 
 function describePage() {
   document.querySelectorAll(TREE_ROW).forEach(describeTreeRow)
-  document.querySelectorAll(DIFF_EDITOR).forEach(describeDiffEditor)
+  document.querySelectorAll(CODE_EDITOR).forEach(describeEditor)
+  document.querySelectorAll(DIFF_CARD).forEach(describeDiffCard)
 }
 
 function on<K extends keyof Requests>(type: K, handle: (target: HTMLElement, detail: Requests[K]) => void) {
@@ -63,7 +150,7 @@ function on<K extends keyof Requests>(type: K, handle: (target: HTMLElement, det
 const marks = new WeakMap<object, string[]>()
 
 function markLines(target: HTMLElement, { className, lines }: Requests['azx:mark-lines']) {
-  const editor = findDiffEditor(target)?.component.editor.getModifiedEditor()
+  const editor = findEditor(target)?.right
   if (!editor) return
   const decorations = lines.map((line) => ({
     range: { startLineNumber: line, startColumn: 1, endLineNumber: line, endColumn: 1 },

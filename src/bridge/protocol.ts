@@ -4,20 +4,35 @@
  * events whose `detail` is a JSON string, because objects do not cross between the two worlds.
  */
 export const ATTR = {
-  /** On a row of the changed-files tree: the repo path of its file or folder. */
+  /** On a row of the changed-files tree: the repo path of its file or folder. Elsewhere: see `commit`. */
   path: 'data-azx-path',
   isFolder: 'data-azx-folder',
-  /** On a diff editor: the commit shown on its right side. On a file view: the commit it shows. */
+  /**
+   * With `path`, the version on the right side of a diff editor or diff card, or the only version of a file
+   * editor or file view. Missing when the page does not say which commit it shows.
+   */
   commit: 'data-azx-commit',
+  /** The version on the left side of a diff editor or diff card. */
+  originalPath: 'data-azx-original-path',
+  originalCommit: 'data-azx-original-commit',
+  /** On a code editor: how many lines its right side or only version has. */
+  lineCount: 'data-azx-lines',
+  /** On a block of deleted lines in an inline diff: the line number of its first line on the left side. */
+  originalLine: 'data-azx-original-line',
 } as const
 
 export const TREE_ROW = '.repos-changes-explorer-tree tr[role=row]'
 export const DIFF_EDITOR = '.vss-base-editor:has(> .monaco-diff-editor)'
+/** Any editor of the Files tab. Azure DevOps shows an added or deleted file in a plain editor, not a diff. */
+export const CODE_EDITOR = '.vss-base-editor:has(> .monaco-diff-editor, > .monaco-editor)'
+/** One file in the list of all changed files. */
+export const DIFF_CARD = '.repos-summary-header'
+export const DELETED_BLOCK = '.editor.modified .view-zones > .view-lines.line-delete'
 /** Our own read-only editor for a file the PR did not change. Carries ATTR.path and ATTR.commit. */
 export const FILE_VIEW = '.azx-file-view'
 
 export interface Requests {
-  /** Sent to a diff editor. Replaces the marked lines on its right side. */
+  /** Sent to a code editor. Replaces the marked lines on its right side. */
   'azx:mark-lines': { className: string; lines: number[] }
   /** Sent to an empty element. Shows a read-only editor in it, or replaces the one it has. */
   'azx:show-file': { path: string; text: string }
