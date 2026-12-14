@@ -1,0 +1,104 @@
+import { useEffect, useLayoutEffect, useState } from 'react'
+import { onDomChange } from '@/app/dom'
+import { HIDDEN, skipHiddenRows } from '@/app/hiddenRows'
+import { PR_LIST, send } from '@/bridge/protocol'
+import { rowPrId } from '@/features/pr-list/row'
+
+const ROW = `${PR_LIST} [role=row]`
+const SECTION = '.repos-pr-section-card'
+/** Only Mine names its sections. Their last row is a link to more PRs, so drawing every row loads nothing. */
+const NAMED_LIST = `${SECTION}:has(.repos-pr-section-header-title) ${PR_LIST}`
+
+export interface Row {
+  element: Element
+  prId: number
+  /** The date that the row itself shows. */
+  updated: string | undefined
+}
+
+export interface Section {
+  /** Null on Active, where the one section has no header. */
+  title: Element | null
+  hasNativeTabs: boolean
+  /** The last row loads more PRs. */
+  hasMore: boolean
+  rows: Row[]
+}
+
+const readSections = (): Section[] =>
+  [...document.querySelectorAll(SECTION)].map((section) => {
+    const elements = [...section.querySelectorAll(ROW)]
+    const rows = elements.flatMap((element) => {
+      const prId = rowPrId(element)
+      return prId === null ? [] : [{ element, prId, updated: element.querySelector('time')?.dateTime }]
+    })
+    return {
+      title: section.querySelector('.repos-pr-section-header-title'),
+      hasNativeTabs: section.querySelector('.repos-pr-section-tabs') !== null,
+      hasMore: rows.length < elements.length,
+      rows,
+    }
+  })
+
+const flatten = (sections: Section[]) =>
+  sections.flatMap(({ title, hasNativeTabs, hasMore, rows }) => [title, hasNativeTabs, hasMore, ...rows.flatMap((row) => [row.element, row.prId, row.updated])])
+
+const isSame = (a: Section[], b: Section[]) => {
+  const [before, after] = [flatten(a), flatten(b)]
+  return before.length === after.length && before.every((value, index) => value === after[index])
+}
+
+/** The sections of the PR list and their rows now. */
+export function useSections(): Section[] {
+  const [sections, setSections] = useState<Section[]>([])
+  useEffect(() => {
+    const read = () =>
+      setSections((previous) => {
+        const next = readSections()
+        return isSame(previous, next) ? previous : next
+      })
+    read()
+    return onDomChange(read)
+  }, [])
+  return sections
+}
+
+/**
+ * The page draws only the rows near the window. A filter and a count need all of them. On Active, drawing
+ * the last row loads 50 more PRs, so there this holds only while `filtering`.
+ */
+export function useAllRows(filtering: boolean) {
+  useEffect(() => {
+    const selector = filtering ? PR_LIST : NAMED_LIST
+    const drawn = new Set<Element>()
+    const apply = () => {
+      for (const list of document.querySelectorAll(selector)) {
+        if (!drawn.has(list)) {
+          drawn.add(list)
+          send(list, 'azx:draw-all-rows', null)
+        }
+        const last = [...list.querySelectorAll(ROW)].at(-1)
+        if (last && rowPrId(last) === null && !list.matches(NAMED_LIST)) send(list, 'azx:load-more-rows', null)
+      }
+    }
+    apply()
+    const stop = onDomChange(apply)
+    return () => {
+      stop()
+      for (const list of drawn) if (!list.matches(NAMED_LIST)) send(list, 'azx:draw-rows-in-view', null)
+    }
+  }, [filtering])
+}
+
+export function useHiddenRows(sections: Section[], isHidden: (row: Row) => boolean) {
+  useLayoutEffect(() => {
+    for (const { rows } of sections) for (const row of rows) row.element.toggleAttribute(HIDDEN, isHidden(row))
+  })
+  useEffect(() => {
+    const stopSkipping = skipHiddenRows(PR_LIST)
+    return () => {
+      stopSkipping()
+      document.querySelectorAll(`${ROW}[${HIDDEN}]`).forEach((row) => row.removeAttribute(HIDDEN))
+    }
+  }, [])
+}

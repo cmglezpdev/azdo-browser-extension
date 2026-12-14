@@ -5,9 +5,10 @@ import { AutoClose } from '@/features/auto-close/AutoClose'
 import { Blame } from '@/features/blame/Blame'
 import { StockIcons } from '@/features/file-icons/StockIcons'
 import { PrFiles } from '@/features/pr-files/PrFiles'
+import { PrFilters } from '@/features/pr-filters/PrFilters'
 import { PrList } from '@/features/pr-list/PrList'
 import { PrPage } from '@/features/pr-page/PrPage'
-import { parseRoute, type Route } from './route'
+import { parseRoute, repoUrl, type Route } from './route'
 import { useSettings, type Settings } from './settings'
 import { ToastProvider } from './toast'
 
@@ -48,6 +49,12 @@ function Features({ route, settings }: { route: Route; settings: Settings }) {
           <Contained>
             <PrList repoRef={route.repoRef} settings={settings} />
           </Contained>
+          {/* Filters draw every row, and these tabs go back years. */}
+          {route.tab !== 'completed' && route.tab !== 'abandoned' && (
+            <Contained key={`filters-${repoUrl(route.repoRef)}`}>
+              <PrFilters repoRef={route.repoRef} settings={settings} />
+            </Contained>
+          )}
         </>
       )
     case 'pr':

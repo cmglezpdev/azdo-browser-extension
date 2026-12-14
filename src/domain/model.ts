@@ -33,6 +33,8 @@ export interface PullRequest {
   projectId: string
   title: string
   status: 'active' | 'completed' | 'abandoned'
+  tags: string[]
+  hasConflicts: boolean
   author: Person
   sourceRef: string
   targetRef: string

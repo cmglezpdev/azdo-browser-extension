@@ -1,5 +1,3 @@
-[data-azx-hidden] { display: none !important; }
-
 /* Toolbar */
 .azx-files-toolbar { display: inline-flex; align-items: stretch; gap: 8px; flex: none; }
 .azx-mode-switch { display: inline-flex; }

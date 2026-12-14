@@ -1,9 +1,9 @@
 import { useEffect, useMemo } from 'react'
 import { onDomChange, useDomValue } from '@/app/dom'
+import { HIDDEN, skipHiddenRows } from '@/app/hiddenRows'
 import { ATTR, DIFF_CARD, send, TREE, TREE_ROW } from '@/bridge/protocol'
 import { foldersAbove } from '@/domain/fileTree'
 
-const HIDDEN = 'data-azx-hidden'
 const TAG = 'data-azx-tag'
 const TAG_KIND = 'data-azx-tag-kind'
 
@@ -52,10 +52,10 @@ export function useTreeRules(files: string[], { isHidden, tagOf }: TreeRules) {
     }
     apply()
     const stop = onDomChange(apply)
-    document.addEventListener('keydown', skipHiddenRows, true)
+    const stopSkipping = skipHiddenRows(TREE)
     return () => {
       stop()
-      document.removeEventListener('keydown', skipHiddenRows, true)
+      stopSkipping()
       document.querySelectorAll(`[${HIDDEN}]`).forEach((element) => element.removeAttribute(HIDDEN))
       document.querySelectorAll(TREE_ROW).forEach((row) => setTag(row, null))
     }
@@ -73,19 +73,6 @@ function setTag(row: Element, tag: FileTag | null) {
     label.removeAttribute(TAG)
     label.removeAttribute(TAG_KIND)
   }
-}
-
-/** The native tree moves focus one row at a time and gets stuck before a hidden one. */
-function skipHiddenRows(event: KeyboardEvent) {
-  const step = { ArrowDown: 'nextElementSibling', ArrowUp: 'previousElementSibling' } as const
-  const direction = step[event.key as keyof typeof step]
-  const row = event.target as Element
-  if (!direction || !row.matches(TREE_ROW) || !row[direction]?.hasAttribute(HIDDEN)) return
-  event.preventDefault()
-  event.stopPropagation()
-  let next: Element | null = row[direction]
-  while (next?.hasAttribute(HIDDEN)) next = next[direction]
-  if (next?.matches(TREE_ROW)) (next as HTMLElement).focus()
 }
 
 const ROW_CONTROLS = '[role=checkbox], button, .bolt-tree-expand-button'

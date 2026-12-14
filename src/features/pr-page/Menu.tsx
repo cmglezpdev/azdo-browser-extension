@@ -5,15 +5,18 @@ export interface MenuEntry {
   label: string
   /** Why the entry cannot be used now. */
   disabled?: string
+  /** Set when the entry is a choice that can be on or off. */
+  checked?: boolean
   run: () => void
 }
 
+const ITEMS = '[role^=menuitem]'
 const ARROWS: Record<string, number> = { ArrowDown: 1, ArrowUp: -1 }
 
 export function Menu({ label, entries, children }: { label: string; entries: MenuEntry[]; children?: ReactNode }) {
   const ref = useRef<HTMLDivElement>(null)
   useEffect(() => {
-    ref.current?.querySelector<HTMLElement>('[role=menuitem]')?.focus({ preventScroll: true })
+    ref.current?.querySelector<HTMLElement>(ITEMS)?.focus({ preventScroll: true })
   }, [])
   return (
     <div
@@ -25,12 +28,24 @@ export function Menu({ label, entries, children }: { label: string; entries: Men
         const step = ARROWS[event.key]
         if (!step) return
         event.preventDefault()
-        const items = [...ref.current!.querySelectorAll<HTMLElement>('[role=menuitem]')]
+        const items = [...ref.current!.querySelectorAll<HTMLElement>(ITEMS)]
         items[(items.indexOf(document.activeElement as HTMLElement) + step + items.length) % items.length]?.focus()
       }}
     >
-      {entries.map(({ id, label: text, disabled, run }) => (
-        <button key={id} type="button" role="menuitem" aria-disabled={disabled !== undefined} onClick={() => disabled === undefined && run()}>
+      {entries.map(({ id, label: text, disabled, checked, run }) => (
+        <button
+          key={id}
+          type="button"
+          role={checked === undefined ? 'menuitem' : 'menuitemcheckbox'}
+          aria-checked={checked}
+          aria-disabled={disabled !== undefined}
+          onClick={() => disabled === undefined && run()}
+        >
+          {checked && (
+            <span className="azx-check fluent-icons-enabled" aria-hidden="true">
+              <span className="fabric-icon ms-Icon--CheckMark" />
+            </span>
+          )}
           <span>{text}</span>
           {disabled !== undefined && <span className="azx-reason">{disabled}</span>}
         </button>

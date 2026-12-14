@@ -3,6 +3,8 @@
 
 .azx-root { position: static; }
 
+[data-azx-hidden] { display: none !important; }
+
 .azx-popover {
   position: absolute;
   z-index: 1000;

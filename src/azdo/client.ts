@@ -95,6 +95,9 @@ interface RawPullRequest {
   pullRequestId: number
   title: string
   status: PullRequest['status']
+  mergeStatus?: string
+  /** Left out when there are none. */
+  labels?: { name: string; active: boolean }[]
   createdBy: RawIdentity
   sourceRefName: string
   targetRefName: string
@@ -110,6 +113,8 @@ const toPullRequest = (repoRef: RepoRef, raw: RawPullRequest): PullRequest => ({
   projectId: raw.repository.project.id,
   title: raw.title,
   status: raw.status,
+  tags: (raw.labels ?? []).filter((label) => label.active).map((label) => label.name),
+  hasConflicts: raw.mergeStatus === 'conflicts',
   author: toPerson(raw.createdBy),
   sourceRef: raw.sourceRefName,
   targetRef: raw.targetRefName,
