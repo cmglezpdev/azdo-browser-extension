@@ -1,5 +1,5 @@
 import { QueryClient, useInfiniteQuery, useQueries, useQuery } from '@tanstack/react-query'
-import { useEffect, useMemo } from 'react'
+import { useEffect, useMemo, useRef } from 'react'
 import { joinHistory, traceLines, type Origin } from '@/domain/blame'
 import type { Commit, PullRequest, RepoRef, Thread } from '@/domain/model'
 import { classifyFiles, type FileOwner } from '@/domain/ownership'
@@ -7,6 +7,7 @@ import { buildStack, type Dependency, type PrCommits, type Stack } from '@/domai
 import * as azdo from './client'
 import { cachedPrCommits } from './commitCache'
 import { firstStep, readStep, type FileVersion } from './history'
+import { getPullRequestFromOtherOrg } from './otherOrg'
 
 export type { FileVersion }
 
@@ -32,9 +33,47 @@ export const keys = {
 /** `data` is null when nobody is signed in and undefined while it loads. */
 export const useMe = (orgUrl: string) => useQuery({ queryKey: keys.me(orgUrl), queryFn: () => azdo.getMe(orgUrl), ...FOREVER })
 
-const prQuery = (repoRef: RepoRef, prId: number) => ({ queryKey: keys.pr(repoRef, prId), queryFn: () => azdo.getPullRequest(repoRef, prId) })
+const prQuery = (repoRef: RepoRef, prId: number) => ({
+  queryKey: keys.pr(repoRef, prId),
+  queryFn: () => (new URL(repoRef.orgUrl).origin === location.origin ? azdo.getPullRequest : getPullRequestFromOtherOrg)(repoRef, prId),
+})
 
 export const usePullRequest = (repoRef: RepoRef, prId: number) => useQuery(prQuery(repoRef, prId))
+
+export type PrState =
+  | { kind: 'loading' }
+  | { kind: 'known'; pr: PullRequest }
+  | { kind: 'signed-out' }
+  /** `status` is null when no answer came. */
+  | { kind: 'failed'; status: number | null }
+
+function toPrState({ data, error }: { data?: PullRequest; error: Error | null }): PrState {
+  // The data that an error leaves behind is old.
+  if (error) {
+    const status = error instanceof azdo.AzdoError ? error.status : null
+    return status === 401 ? { kind: 'signed-out' } : { kind: 'failed', status }
+  }
+  return data ? { kind: 'known', pr: data } : { kind: 'loading' }
+}
+
+/**
+ * The state of each of `prs`, in their order. They can be in any organization. Reads them again when the user
+ * comes back to the tab, for example from a sign-in.
+ */
+export function usePrStates(prs: { repoRef: RepoRef; prId: number }[]): PrState[] {
+  const queries = prs.map(({ repoRef, prId }) => prQuery(repoRef, prId))
+  const settled = useRef(new Map<string, PrState>())
+  const states = useQueries({ queries }).map((result, index): [string, PrState] => {
+    const key = JSON.stringify(queries[index]!.queryKey)
+    const state = toPrState(result)
+    // A query that failed forgets its error while it runs again. Its row must not blink on each return to the tab.
+    return [key, state.kind === 'loading' ? (settled.current.get(key) ?? state) : state]
+  })
+  useEffect(() => {
+    settled.current = new Map(states)
+  })
+  return states.map(([, state]) => state)
+}
 
 const threadsQuery = (repoRef: RepoRef, prId: number) => ({ queryKey: keys.threads(repoRef, prId), queryFn: () => azdo.getThreads(repoRef, prId) })
 

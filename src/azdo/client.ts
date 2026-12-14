@@ -36,7 +36,8 @@ async function request<T>(url: string, init: { method?: string; body?: unknown; 
   return (init.lane ?? main)(async () => {
     const response = await fetch(url, {
       method: init.method ?? 'GET',
-      credentials: 'same-origin',
+      // The service worker reads other organizations, where `same-origin` would send no cookies.
+      credentials: 'include',
       headers: {
         accept: init.accept ?? 'application/json',
         'content-type': 'application/json',
@@ -94,6 +95,8 @@ export async function getMe(orgUrl: string): Promise<{ id: string; name: string 
 interface RawPullRequest {
   pullRequestId: number
   title: string
+  /** Left out when there is none. */
+  description?: string
   status: PullRequest['status']
   mergeStatus?: string
   /** Left out when there are none. */
@@ -112,6 +115,7 @@ const toPullRequest = (repoRef: RepoRef, raw: RawPullRequest): PullRequest => ({
   repoId: raw.repository.id,
   projectId: raw.repository.project.id,
   title: raw.title,
+  description: raw.description ?? '',
   status: raw.status,
   tags: (raw.labels ?? []).filter((label) => label.active).map((label) => label.name),
   hasConflicts: raw.mergeStatus === 'conflicts',
@@ -165,6 +169,16 @@ export async function getThreads(repoRef: RepoRef, prId: number): Promise<Thread
 
 export const setThreadStatus = (repoRef: RepoRef, prId: number, threadId: number, status: ThreadStatus) =>
   request(`${repoApi(repoRef)}/pullRequests/${prId}/threads/${threadId}?${API}`, { method: 'PATCH', body: { status } })
+
+/** Starts closed, so it never counts as an open comment or holds back a merge. */
+export const createThread = (repoRef: RepoRef, prId: number, text: string) =>
+  request(`${repoApi(repoRef)}/pullRequests/${prId}/threads?${API}`, {
+    method: 'POST',
+    body: { status: 'closed', comments: [{ parentCommentId: 0, commentType: 'text', content: text }] },
+  })
+
+export const updateComment = (repoRef: RepoRef, prId: number, threadId: number, commentId: number, text: string) =>
+  request(`${repoApi(repoRef)}/pullRequests/${prId}/threads/${threadId}/comments/${commentId}?${API}`, { method: 'PATCH', body: { content: text } })
 
 const CHANGES: Record<string, Change> = {
   add: 'added',
