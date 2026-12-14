@@ -2,12 +2,20 @@ import { keepPreviousData, useMutation, useQuery } from '@tanstack/react-query'
 import { useEffect, useId, useRef, useState } from 'react'
 import { findBranches, getPullRequest, setTargetBranch } from '@/azdo/client'
 import { branchName, type PullRequest } from '@/domain/model'
-import { useSettled } from './useSettled'
 
 /** Search, pick, confirm. The page reloads after the change, because Azure DevOps rebuilds the whole pull request. */
 export function ChangeTarget({ pr }: { pr: PullRequest }) {
   const [picked, setPicked] = useState<string | null>(null)
   return picked === null ? <BranchSearch pr={pr} onPick={setPicked} /> : <Confirm pr={pr} targetRef={picked} onBack={() => setPicked(null)} />
+}
+
+function useSettled(text: string, ms: number): string {
+  const [settled, setSettled] = useState(text)
+  useEffect(() => {
+    const timer = setTimeout(() => setSettled(text), ms)
+    return () => clearTimeout(timer)
+  }, [text, ms])
+  return settled
 }
 
 function BranchSearch({ pr, onPick }: { pr: PullRequest; onPick: (ref: string) => void }) {

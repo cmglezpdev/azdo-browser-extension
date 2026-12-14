@@ -31,7 +31,7 @@ interface PrRowProps {
   repoRef: RepoRef
   prId: number
   state: PrState
-  children?: ReactNode
+  children: ReactNode
 }
 
 export function PrRow({ repoRef, prId, state, children }: PrRowProps) {

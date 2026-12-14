@@ -169,16 +169,6 @@ export async function getThreads(repoRef: RepoRef, prId: number): Promise<Thread
 export const setThreadStatus = (repoRef: RepoRef, prId: number, threadId: number, status: ThreadStatus) =>
   request(`${repoApi(repoRef)}/pullRequests/${prId}/threads/${threadId}?${API}`, { method: 'PATCH', body: { status } })
 
-/** Starts closed, so it never counts as an open comment or holds back a merge. */
-export const createThread = (repoRef: RepoRef, prId: number, text: string) =>
-  request(`${repoApi(repoRef)}/pullRequests/${prId}/threads?${API}`, {
-    method: 'POST',
-    body: { status: 'closed', comments: [{ parentCommentId: 0, commentType: 'text', content: text }] },
-  })
-
-export const updateComment = (repoRef: RepoRef, prId: number, threadId: number, commentId: number, text: string) =>
-  request(`${repoApi(repoRef)}/pullRequests/${prId}/threads/${threadId}/comments/${commentId}?${API}`, { method: 'PATCH', body: { content: text } })
-
 const CHANGES: Record<string, Change> = {
   add: 'added',
   edit: 'edited',

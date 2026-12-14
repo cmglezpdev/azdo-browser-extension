@@ -1,43 +1,23 @@
 import type { BrowserContext, Page } from '@playwright/test'
-import { expect, LIVE, mockJson, rawThread, signInAs, test, type Captured } from './harness'
+import { expect, LIVE, mockJson, rawThread, signInAs, test } from './harness'
 
 const PR = `${LIVE.repo}/pullrequest/${LIVE.prId}`
-const ME = LIVE.authorId
+const AUTHOR = LIVE.authorId
 
 const HUE = 'https://dev.azure.com/consultations/hue_out_there/_git/hue_out_there/pullrequest'
-const OPEN = `- [hue_out_there !38](${HUE}/38)`
-const MERGED = `- [hue_out_there !39](${HUE}/39)`
-const ABANDONED = '- [test !1](https://dev.azure.com/oocx/test/_git/test/pullrequest/1)'
-const SAME_REPO = `- [repo-demo-02 !7](${LIVE.repo}/pullrequest/7)`
+const OPEN = `${HUE}/38`
+const MERGED = `${HUE}/39`
+const ABANDONED = 'https://dev.azure.com/oocx/test/_git/test/pullrequest/1'
 
-const listOf = (...lines: string[]) => `**Waiting on**\n\n${lines.join('\n') || 'Nothing right now.'}\n\n<!-- azx:waiting-on -->`
-
-type RawThread = ReturnType<typeof rawThread>
-
-async function serveThreads(context: BrowserContext, threads: RawThread[]): Promise<{ writes: Captured[]; refuse: (message: string | null) => void }> {
-  const writes: Captured[] = []
-  let refusal: string | null = null
-  await context.route(/pullRequests\/6\/threads/, async (route) => {
-    const request = route.request()
-    if (request.method() === 'GET') return route.fulfill({ json: { value: threads } })
-    const body = request.postDataJSON() as any
-    writes.push({ method: request.method(), url: new URL(request.url()).pathname, body })
-    if (refusal) return route.fulfill({ status: 403, json: { message: refusal } })
-    const threadId = Number(/threads\/(\d+)/.exec(request.url())?.[1])
-    if (request.method() === 'POST') threads.push(rawThread(ME, body.comments[0].content, { status: body.status }))
-    else threads.find(({ id }) => id === threadId)!.comments[0]!.content = body.content
-    await route.fulfill({ json: {} })
+/** The open pull request, with this text and these comments. Change the object to change what the next visit gets. */
+async function serve(context: BrowserContext, pr: { description?: string; status?: string; threads?: ReturnType<typeof rawThread>[] }) {
+  const live = (await (await context.request.get(`${LIVE.repo.replace('_git', '_apis/git/repositories')}/pullRequests/6?api-version=7.1`)).json()) as object
+  await mockJson(context, /pullRequests\/6\?/, () => {
+    const { threads, ...fields } = pr
+    return { ...live, description: '', ...fields }
   })
-  return { writes, refuse: (message) => (refusal = message) }
+  await mockJson(context, /pullRequests\/6\/threads/, () => ({ value: pr.threads ?? [] }))
 }
-
-const THREADS = '/nekoiru/agentic-azure-devops/_apis/git/repositories/repo-demo-02/pullRequests/6/threads'
-const created = (content: string) => ({
-  method: 'POST',
-  url: THREADS,
-  body: { status: 'closed', comments: [{ parentCommentId: 0, commentType: 'text', content }] },
-})
-const updated = (threadId: number, content: string) => ({ method: 'PATCH', url: `${THREADS}/${threadId}/comments/1`, body: { content } })
 
 async function signOutOfConsultations(context: BrowserContext): Promise<() => Promise<void>> {
   const worker = context.serviceWorkers()[0] ?? (await context.waitForEvent('serviceworker'))
@@ -50,30 +30,35 @@ async function signOutOfConsultations(context: BrowserContext): Promise<() => Pr
   return () => worker.evaluate(() => void ((globalThis as any).fetch = (globalThis as any).realFetch))
 }
 
-async function mockPr(context: BrowserContext, over: object) {
-  const live = (await (await context.request.get(`${LIVE.repo.replace('_git', '_apis/git/repositories')}/pullRequests/6?api-version=7.1`)).json()) as object
-  await mockJson(context, /pullRequests\/6\?/, () => ({ ...live, ...over }))
-}
-
 const panel = (page: Page) => page.locator('.azx-waiting')
-const rows = (page: Page) => panel(page).getByRole('listitem')
+const rows = (page: Page) => panel(page).getByRole('list', { name: 'Waiting on' }).getByRole('listitem')
 const summary = (page: Page) => panel(page).locator('.azx-waiting-count')
-const plus = (page: Page) => panel(page).getByRole('button', { name: 'Add a pull request' })
-const popover = (page: Page) => page.getByRole('dialog', { name: 'Add a pull request' })
-const input = (page: Page) => page.getByRole('textbox', { name: 'Pull request link or number' })
+const fold = (page: Page, name: string) => panel(page).getByRole('button', { name, exact: true })
+const folded = (page: Page, name: string) => panel(page).getByRole('list', { name, exact: true }).getByRole('listitem')
+const hide = (page: Page, id: number) => panel(page).getByRole('button', { name: `Hide !${id} in this browser` })
+const bringBack = (page: Page, id: number) => panel(page).getByRole('button', { name: `Bring back !${id}` })
+
+let writes: string[]
+
+test.beforeEach(({ context }) => {
+  writes = []
+  context.on('request', (request) => {
+    if (request.method() !== 'GET' && /\/pullRequests\/\d+/i.test(request.url())) writes.push(`${request.method()} ${request.url()}`)
+  })
+})
+
+test.afterEach(() => expect(writes, 'the section only reads').toEqual([]))
 
 test('shows the live status of pull requests in two other organizations, open ones first and merged ones folded', async ({ context, page }) => {
-  await signInAs(context, ME)
-  await serveThreads(context, [rawThread(ME, listOf(MERGED, ABANDONED, OPEN), { status: 'closed' })])
+  await serve(context, { description: `After ${MERGED}, ${ABANDONED} and ${OPEN}` })
   await page.goto(PR)
 
   await expect(summary(page)).toHaveText('1 open, 1 abandoned, 1 merged')
   await expect(rows(page)).toHaveText([/^!38 sa-light-settings-routeActive · hue_out_there · \S/, /^!1 Updated README\.mdAbandoned · test · \S/])
-  const fold = panel(page).getByRole('button', { name: '1 merged' })
-  await expect(fold).toHaveAttribute('aria-expanded', 'false')
-  await fold.click()
-  await expect(fold).toHaveAttribute('aria-expanded', 'true')
-  await expect(rows(page).last()).toHaveText(/^!39 minor route change to main\.jsMerged · hue_out_there · \S/)
+  await expect(fold(page, '1 merged')).toHaveAttribute('aria-expanded', 'false')
+  await fold(page, '1 merged').click()
+  await expect(fold(page, '1 merged')).toHaveAttribute('aria-expanded', 'true')
+  await expect(folded(page, 'merged')).toHaveText([/^!39 minor route change to main\.jsMerged · hue_out_there · \S/])
 
   await expect(rows(page).first().getByRole('link')).toHaveAttribute(
     'href',
@@ -84,22 +69,20 @@ test('shows the live status of pull requests in two other organizations, open on
 })
 
 test('says when all of them are merged, and when one cannot be read', async ({ context, page }) => {
-  await signInAs(context, ME)
-  const list = rawThread(ME, listOf(MERGED))
-  await serveThreads(context, [list])
+  const pr = { description: MERGED }
+  await serve(context, pr)
   await page.goto(PR)
   await expect(summary(page)).toHaveText('All merged')
   await expect(rows(page)).toHaveCount(0)
 
-  list.comments[0]!.content = listOf(MERGED, `- [hue_out_there !99999](${HUE}/99999)`)
+  pr.description = `${MERGED} ${HUE}/99999`
   await page.reload()
   await expect(summary(page)).toHaveText('1 unknown, 1 merged')
   await expect(rows(page)).toHaveText(['!99999 hue_out_thereNot found, or you have no access'])
 })
 
 test('signed out of an organization, says so, and shows the status when the user comes back from the sign-in', async ({ context, page }) => {
-  await signInAs(context, ME)
-  await serveThreads(context, [rawThread(ME, listOf(OPEN, MERGED, ABANDONED))])
+  await serve(context, { description: `${OPEN} ${MERGED} ${ABANDONED}` })
   const signIn = await signOutOfConsultations(context)
   await page.goto(PR)
   await expect(summary(page)).toHaveText('1 abandoned, 2 unknown')
@@ -109,209 +92,84 @@ test('signed out of an organization, says so, and shows the status when the user
   await expect(link).toHaveAttribute('target', '_blank')
   await expect(link).toHaveAttribute('href', 'https://consultations.visualstudio.com/hue_out_there/_git/hue_out_there/pullrequest/38')
 
+  await hide(page, 39).click()
+  await expect(panel(page)).toContainText('Sign in to consultations to see 1 status')
+  await hide(page, 38).click()
+  await expect(panel(page)).not.toContainText('Sign in')
+  await expect(summary(page)).toHaveText('1 abandoned')
+  await fold(page, '2 hidden').click()
+  await bringBack(page, 38).click()
+  await expect(link).toBeVisible()
+
   await signIn()
   // Playwright keeps every tab visible, so this stands for the return to the tab.
   await page.evaluate(() => document.dispatchEvent(new Event('visibilitychange', { bubbles: true })))
-  await expect(summary(page)).toHaveText('1 open, 1 abandoned, 1 merged')
+  await expect(summary(page)).toHaveText('1 open, 1 abandoned')
   await expect(panel(page)).not.toContainText('Sign in')
 })
 
-test('adds by link and by number, each once, and offers the linked ones', async ({ context, page }) => {
-  await signInAs(context, ME)
-  const threads = [rawThread('Ana', `Goes after ${HUE}/39, not after ${PR}`)]
-  const { writes } = await serveThreads(context, threads)
+test('lists what the author links to, not what others do, and shows no section without a link', async ({ context, page }) => {
+  const others = rawThread('Ana', `Like ${LIVE.repo}/pullrequest/7`)
+  const replied = rawThread('Ana', 'Is it ready?')
+  replied.comments.push(...rawThread(AUTHOR, `After ${ABANDONED}, not ${PR}`).comments)
+  const pr = { description: `Goes after [the route one](${OPEN})`, threads: [others, replied, rawThread(AUTHOR, `Also after ${MERGED} and ${OPEN}`)] }
+  await serve(context, pr)
   await page.goto(PR)
-  await expect(panel(page)).toContainText('No pull requests')
+  await expect(summary(page)).toHaveText('1 open, 1 abandoned, 1 merged')
+  await expect(rows(page)).toHaveText([/^!38 /, /^!1 /])
 
-  await plus(page).click()
-  await expect(input(page)).toBeFocused()
-  const linked = popover(page).getByRole('list', { name: 'Linked in this pull request' })
-  await expect(linked.getByRole('listitem')).toHaveText([/^!39 minor route change to main\.jsMerged/])
-  expect(writes).toEqual([])
-
-  await input(page).fill('https://consultations.visualstudio.com/hue_out_there/_git/hue_out_there/pullRequest/38?_a=files')
-  await expect(popover(page).getByRole('list', { name: 'Found' })).toHaveText(/^!38 sa-light-settings-routeActive · hue_out_there/)
-  await input(page).press('Enter')
-  await expect(popover(page).getByRole('status')).toHaveText('Added !38.')
-  await expect(input(page)).toBeFocused()
-  await expect(input(page)).toHaveValue('')
-  await expect(summary(page)).toHaveText('1 open')
-  expect(writes).toEqual([created(listOf(OPEN))])
-  const listId = threads.at(-1)!.id
-
-  await input(page).fill('!7')
-  await popover(page).getByRole('button', { name: 'Add !7 to the list' }).click()
-  await expect(rows(page).filter({ hasText: '!7 ' })).toHaveCount(1)
-  expect(writes.slice(1)).toEqual([updated(listId, listOf(OPEN, SAME_REPO))])
-
-  await linked.getByRole('button', { name: 'Add !39 to the list' }).click()
-  await expect(linked).toHaveCount(0)
-  await expect(input(page)).toBeFocused()
-  expect(writes.slice(2)).toEqual([updated(listId, listOf(OPEN, SAME_REPO, MERGED))])
-
-  const message = popover(page).getByRole('status')
-  await input(page).fill('!7')
-  await expect(message).toHaveText('!7 is already in the list.')
-  await input(page).press('Enter')
-  await input(page).fill(PR)
-  await expect(message).toHaveText('This is the pull request you are on.')
-  await input(page).fill('the core one')
-  await expect(message).toHaveText('This is not a link to a pull request, or a number such as !123.')
-  await page.keyboard.press('Escape')
-  await expect(popover(page)).toHaveCount(0)
-  await expect(plus(page)).toBeFocused()
-  expect(writes).toHaveLength(3)
-})
-
-test('writes nothing when another tab added the same one first', async ({ context, page }) => {
-  await signInAs(context, ME)
-  const threads: RawThread[] = []
-  const { writes } = await serveThreads(context, threads)
-  await page.goto(PR)
-  await plus(page).click()
-  await input(page).fill(`${HUE}/38`)
-  const add = popover(page).getByRole('button', { name: 'Add !38 to the list' })
-  await expect(add).toBeVisible()
-  threads.push(rawThread(ME, listOf(OPEN)))
-  await add.click()
-  await expect(rows(page)).toHaveText([/^!38 /])
-  expect(writes).toEqual([])
-})
-
-test('adds one from an organization that the user is signed out of', async ({ context, page }) => {
-  await signInAs(context, ME)
-  const { writes } = await serveThreads(context, [])
-  await signOutOfConsultations(context)
-  await page.goto(PR)
-  await plus(page).click()
-  await input(page).fill(`${HUE}/38`)
-  await expect(popover(page).getByRole('list', { name: 'Found' })).toHaveText(/^!38 hue_out_thereStatus unknown/)
-  await expect(popover(page).getByRole('link', { name: 'Sign in to consultations' })).toHaveAttribute('href', /^https:\/\/consultations\.visualstudio\.com\/.*\/pullrequest\/38$/)
-  await popover(page).getByRole('button', { name: 'Add !38 to the list' }).click()
-  await expect(panel(page)).toContainText('Sign in to consultations to see 1 status')
-  expect(writes).toEqual([created(listOf(OPEN))])
-})
-
-test('removes with an undo, and keeps the notes that somebody typed', async ({ context, page }) => {
-  await signInAs(context, ME)
-  const noted = listOf(`${OPEN} needs a release`, ABANDONED, '', 'Ask before Friday.')
-  const { writes } = await serveThreads(context, [rawThread(ME, noted, { id: 501 })])
-  await page.goto(PR)
-  const remove = (id: number) => panel(page).getByRole('button', { name: `Remove !${id} from the list` })
-  await remove(38).focus()
-  await page.keyboard.press('Enter')
-  await expect(page.getByText('Removed !38 from the list')).toBeVisible()
+  pr.description = ''
+  pr.threads = [others, replied]
+  await page.reload()
   await expect(rows(page)).toHaveText([/^!1 /])
-  await expect(remove(1)).toBeFocused()
-  expect(writes).toEqual([updated(501, listOf(ABANDONED, '', 'Ask before Friday.'))])
 
-  await page.getByRole('button', { name: 'Undo' }).click()
-  await expect(rows(page)).toHaveText([/^!38 /, /^!1 /])
-  expect(writes.slice(1)).toEqual([updated(501, noted)])
-
-  await remove(1).click()
-  await expect(rows(page)).toHaveCount(1)
-  await remove(38).click()
-  await expect(panel(page)).toContainText('No pull requests')
-  await expect(plus(page)).toBeFocused()
-  expect(writes.slice(2)).toEqual([
-    updated(501, listOf(`${OPEN} needs a release`, '', 'Ask before Friday.')),
-    updated(501, listOf('Nothing right now.', '', 'Ask before Friday.')),
-  ])
-})
-
-test('shows the entries of a colleague, and lets the user remove only their own', async ({ context, page }) => {
-  await signInAs(context, ME)
-  const { writes } = await serveThreads(context, [rawThread('Ana', listOf(OPEN, ABANDONED), { id: 601 }), rawThread(ME, listOf(ABANDONED), { id: 602 })])
-  await page.goto(PR)
-  await expect(rows(page)).toHaveText([/^!38 /, /^!1 /])
-  await expect(panel(page).getByRole('button', { name: /^Remove/ })).toHaveCount(1)
-
-  await plus(page).click()
-  await input(page).fill('!7')
-  await popover(page).getByRole('button', { name: 'Add !7 to the list' }).click()
-  await expect(rows(page)).toHaveCount(3)
-  expect(writes).toEqual([updated(602, listOf(ABANDONED, SAME_REPO))])
-})
-
-test('a refused write shows why and changes nothing', async ({ context, page }) => {
-  await signInAs(context, ME)
-  const message = 'TF401027: You need the permission to contribute to pull requests.'
-  const { writes, refuse } = await serveThreads(context, [rawThread(ME, listOf(OPEN))])
-  refuse(message)
-  await page.goto(PR)
-  await panel(page).getByRole('button', { name: 'Remove !38 from the list' }).click()
-  await expect(page.getByText(`Could not remove !38: ${message}`)).toBeVisible()
-
-  await plus(page).click()
-  await input(page).fill(`${HUE}/39`)
-  await popover(page).getByRole('button', { name: 'Add !39 to the list' }).click()
-  await expect(popover(page).getByRole('alert')).toHaveText(message)
-  await expect(input(page)).toHaveValue(`${HUE}/39`)
-  await expect(rows(page)).toHaveText([/^!38 /])
-  await expect(summary(page)).toHaveText('1 open')
-  expect(writes).toHaveLength(2)
-})
-
-test('a visitor reads the list but cannot change it, and sees no section when it is empty', async ({ context, page }) => {
-  const threads = [rawThread(ME, listOf(OPEN))]
-  await serveThreads(context, threads)
-  await page.goto(PR)
-  await expect(rows(page)).toHaveText([/^!38 sa-light-settings-routeActive/])
-  await expect(panel(page).getByRole('button')).toHaveCount(0)
-
-  threads.length = 0
+  pr.threads = [others]
   await page.reload()
   await expect(page.getByRole('button', { name: 'Copy target branch' })).toBeVisible()
   await page.waitForTimeout(2500)
   await expect(panel(page)).toHaveCount(0)
 })
 
-test('the list of a completed pull request is read-only', async ({ context, page }) => {
-  await signInAs(context, ME)
-  await serveThreads(context, [rawThread(ME, listOf(OPEN))])
-  await mockPr(context, { status: 'completed' })
-  await page.goto(PR)
-  await expect(rows(page)).toHaveText([/^!38 /])
-  await expect(panel(page).getByRole('button')).toHaveCount(0)
-})
-
-test('lists what the author links to, without a write, and keeps out what the user removed', async ({ context, page }) => {
-  await signInAs(context, ME)
-  const { writes } = await serveThreads(context, [rawThread(ME, `Also after ${HUE}/39`), rawThread('Ana', `Like ${LIVE.repo}/pullrequest/7`)])
-  const pr = { description: `Goes after [the route one](${HUE}/38) and https://dev.azure.com/oocx/test/_git/test/pullrequest/1` }
-  await mockPr(context, pr)
+test('hides a row in this browser only, also after a reload and in another tab, and brings it back', async ({ context, page }) => {
+  await signInAs(context, AUTHOR)
+  await serve(context, { description: `${OPEN} ${ABANDONED}`, threads: [rawThread(AUTHOR, MERGED)] })
   await page.goto(PR)
   await expect(summary(page)).toHaveText('1 open, 1 abandoned, 1 merged')
-  await expect(rows(page)).toHaveText([/^!38 /, /^!1 /])
-  expect(writes).toEqual([])
+  const otherTab = await context.newPage()
+  await otherTab.goto(PR)
+  await expect(rows(otherTab)).toHaveCount(2)
 
-  const remove = panel(page).getByRole('button', { name: 'Remove !38 from the list' })
-  await remove.click()
+  await hide(page, 38).focus()
+  await page.keyboard.press('Enter')
   await expect(rows(page)).toHaveText([/^!1 /])
-  const crossedOut = OPEN.replace(/\[.*/, '~~$&~~')
-  expect(writes).toEqual([created(listOf(crossedOut))])
-  await page.getByRole('button', { name: 'Undo' }).click()
-  await expect(rows(page)).toHaveText([/^!38 /, /^!1 /])
-  await remove.click()
-  await expect(rows(page)).toHaveText([/^!1 /])
+  await expect(hide(page, 1)).toBeFocused()
+  await expect(summary(page)).toHaveText('1 abandoned, 1 merged')
+  await expect(rows(otherTab)).toHaveText([/^!1 /])
+  await otherTab.close()
 
   await page.reload()
   await expect(rows(page)).toHaveText([/^!1 /])
-  await plus(page).click()
-  await expect(popover(page).getByRole('listitem')).toHaveText([/^!38 /, /^!7 /])
-  await popover(page).getByRole('button', { name: 'Add !38 to the list' }).click()
+  await expect(fold(page, '1 hidden')).toHaveAttribute('aria-expanded', 'false')
+  await fold(page, '1 hidden').click()
+  await expect(folded(page, 'hidden')).toHaveText([/^!38 sa-light-settings-routeActive/])
+  await bringBack(page, 38).focus()
+  await page.keyboard.press('Enter')
   await expect(rows(page)).toHaveText([/^!38 /, /^!1 /])
+  await expect(fold(page, '1 hidden')).toHaveCount(0)
+  await expect(fold(page, '1 merged')).toBeFocused()
 })
 
-test('follows the description when a link is taken out of it', async ({ context, page }) => {
-  await serveThreads(context, [])
-  const pr = { description: `After ${HUE}/38 and https://dev.azure.com/oocx/test/_git/test/pullrequest/1` }
-  await mockPr(context, pr)
+test('keeps only the header and the fold when all are hidden, also on a completed pull request', async ({ context, page }) => {
+  await serve(context, { description: `${OPEN} ${MERGED}`, status: 'completed' })
   await page.goto(PR)
-  await expect(rows(page)).toHaveText([/^!38 /, /^!1 /])
-  await expect(panel(page).getByRole('button')).toHaveCount(0)
-  pr.description = `After ${HUE}/38`
+  await fold(page, '1 merged').click()
+  await hide(page, 39).click()
+  await expect(summary(page)).toHaveText('1 open')
+  await hide(page, 38).focus()
+  await page.keyboard.press('Enter')
+  await expect(panel(page)).toHaveText('Waiting on2 hidden')
+  await expect(fold(page, '2 hidden')).toBeFocused()
+
   await page.reload()
-  await expect(rows(page)).toHaveText([/^!38 /])
+  await expect(panel(page)).toHaveText('Waiting on2 hidden')
 })

@@ -1,9 +1,8 @@
-.azx-waiting ul, .azx-waiting-add ul { margin: 0; padding: 0; list-style: none; }
+.azx-waiting ul { margin: 0; padding: 0; list-style: none; }
 
 /* The insets and lines of the rows in the Work items section. */
 .azx-waiting-row { gap: 8px; align-items: flex-start; padding: 8px 12px 8px 15px; }
 .azx-waiting li + li, .azx-waiting .azx-waiting-fold, .azx-waiting-fold + ul { border-top: 1px solid var(--component-grid-cell-bottom-border-color, rgba(234, 234, 234, 1)); }
-.azx-waiting [role='toolbar'] { margin-right: 8px; }
 .azx-waiting-row .bolt-status { margin-top: 2px; }
 .azx-waiting-text { min-width: 0; line-height: 20px; }
 .azx-waiting-link { display: block; }
@@ -22,12 +21,3 @@
   text-align: left;
   cursor: pointer;
 }
-
-.azx-waiting-add { width: 340px; padding: 8px; }
-.azx-waiting-add .azx-waiting-row, .azx-waiting-add .azx-waiting-sign-in { padding: 8px; }
-.azx-waiting-label { margin: 8px 8px 0; }
-.azx-waiting-suggested { max-height: 260px; overflow-y: auto; }
-/* As high as a row, so that a result does not move the input. */
-.azx-waiting-result { min-height: 56px; }
-.azx-waiting-note { margin: 0; }
-.azx-waiting-note:not(:empty) { padding: 12px 8px 8px; }
