@@ -1,5 +1,7 @@
-import { QueryClient, useQueries, useQuery } from '@tanstack/react-query'
-import type { PullRequest, RepoRef } from '@/domain/model'
+import { QueryClient, useInfiniteQuery, useQueries, useQuery } from '@tanstack/react-query'
+import { useEffect, useMemo } from 'react'
+import { traceLines, type Origin } from '@/domain/blame'
+import type { Commit, PullRequest, RepoRef } from '@/domain/model'
 import { classifyFiles, type FileOwner } from '@/domain/ownership'
 import { buildStack, type Dependency, type PrCommits, type Stack } from '@/domain/stack'
 import * as azdo from './client'
@@ -35,6 +37,16 @@ export const useThreads = (repoRef: RepoRef, prId: number) =>
 export const useActivePullRequests = (repoRef: RepoRef, enabled = true) =>
   useQuery({ queryKey: keys.activePrs(repoRef), queryFn: () => azdo.getActivePullRequests(repoRef), staleTime: 60 * SECOND, enabled })
 
+const prCommitsQuery = (pr: PullRequest) => ({
+  queryKey: ['pr-commits', pr.repoId, pr.id, pr.sourceCommit, pr.targetCommit],
+  queryFn: () => azdo.getPrCommits(pr),
+  ...FOREVER,
+})
+
+/** The commits of one PR, open or not. */
+export const usePrCommits = (pr: PullRequest) =>
+  useQuery({ ...prCommitsQuery(pr), enabled: Boolean(pr.sourceCommit && pr.targetCommit) }).data
+
 export interface RepoStack {
   stack: Stack
   prs: ReadonlyMap<number, PullRequest>
@@ -46,11 +58,7 @@ export function useStack(repoRef: RepoRef, enabled = true): RepoStack | undefine
   const { data: prs } = useActivePullRequests(repoRef, enabled)
   const readable = (prs ?? []).filter((pr) => pr.sourceCommit && pr.targetCommit)
   return useQueries({
-    queries: readable.map((pr) => ({
-      queryKey: ['pr-commits', pr.repoId, pr.id, pr.sourceCommit, pr.targetCommit],
-      queryFn: () => azdo.getPrCommits(pr),
-      ...FOREVER,
-    })),
+    queries: readable.map(prCommitsQuery),
     combine: (results) => {
       if (!prs || results.some((result) => result.isPending)) return undefined
       const commits = results.flatMap((result) => (result.data ? [result.data] : []))
@@ -124,3 +132,62 @@ export const useRepoFiles = (repoRef: RepoRef, commit: string | undefined, enabl
     enabled: enabled && Boolean(commit),
     ...FOREVER,
   })
+
+export interface FileVersion {
+  path: string
+  commit: string
+}
+
+export interface FileBlame {
+  /** One per line, from line 1 to `lineCount`. Undefined until the first commits are read. */
+  origins: Origin[] | undefined
+  commits: ReadonlyMap<string, Commit>
+  /** The oldest commit with the file at this path. Null until the whole history is read. */
+  firstCommit: string | null
+  /** True once `isEnough` holds or the whole history is read. */
+  done: boolean
+  error: Error | null
+  retry: () => void
+}
+
+const HISTORY_BATCH = 50
+
+/**
+ * Who wrote the first `lineCount` lines of a file version. Reads its history in batches, newest first, and
+ * stops when `isEnough` says the lines that matter are known.
+ */
+export function useBlame(
+  pr: PullRequest,
+  { path, commit }: FileVersion,
+  lineCount: number,
+  isEnough: (origins: Origin[]) => boolean,
+  enabled = true,
+): FileBlame {
+  const { data, error, hasNextPage, isFetching, fetchNextPage, refetch, isFetchNextPageError } = useInfiniteQuery({
+    queryKey: ['blame', pr.repoId, commit, path],
+    queryFn: async ({ pageParam: skip }) => {
+      const commits = await azdo.getFileHistory(pr.repoRef, commit, path, skip, HISTORY_BATCH)
+      const revisions = commits.length > 0 ? await azdo.getRevisions(pr, path, commits.map(({ id }) => id)) : []
+      // Revisions carry no commit id, only their position. A missing one would blame the wrong people.
+      if (revisions.length !== commits.length) throw new Error('Azure DevOps has no line history for this file')
+      return { commits, revisions }
+    },
+    initialPageParam: 0,
+    getNextPageParam: (last, pages) => (last.commits.length < HISTORY_BATCH ? undefined : pages.length * HISTORY_BATCH),
+    enabled,
+    ...FOREVER,
+  })
+  const pages = data?.pages
+  const origins = useMemo(() => {
+    const revisions = pages?.flatMap((page) => page.revisions) ?? []
+    return revisions.length > 0 ? traceLines(revisions, lineCount) : undefined
+  }, [pages, lineCount])
+  const commits = useMemo(() => new Map(pages?.flatMap((page) => page.commits.map((entry) => [entry.id, entry] as const))), [pages])
+  const done = pages !== undefined && (!hasNextPage || (origins !== undefined && isEnough(origins)))
+  const needsMore = enabled && pages !== undefined && !done && !isFetching && !error
+  useEffect(() => {
+    if (needsMore) void fetchNextPage()
+  }, [needsMore, fetchNextPage])
+  const firstCommit = (!hasNextPage && pages?.at(-1)?.commits.at(-1)?.id) || null
+  return { origins, commits, firstCommit, done, error, retry: () => void (isFetchNextPageError ? fetchNextPage() : refetch()) }
+}

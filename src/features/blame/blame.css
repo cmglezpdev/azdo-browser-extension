@@ -1,0 +1,56 @@
+.azx-blame-line { position: absolute; z-index: 1; display: flex; }
+.azx-blame-line[hidden] { display: none; }
+
+.azx-blame-note {
+  overflow: hidden;
+  max-width: 100%;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--text-secondary-color, GrayText);
+  font-family: "Segoe UI", -apple-system, BlinkMacSystemFont, Roboto, "Helvetica Neue", Helvetica, Ubuntu, Arial, sans-serif;
+  font-size: 12px;
+  line-height: inherit;
+  text-align: left;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  user-select: none;
+}
+button.azx-blame-note { cursor: pointer; }
+button.azx-blame-note:hover, button.azx-blame-note:focus-visible { color: var(--text-primary-color, CanvasText); }
+
+.azx-blame-pinned .azx-blame-note { padding: 0 6px; border-radius: 2px; background: var(--background-color, Canvas); }
+
+/* Sticks to the visible end of a long line. Its own height must not make the row taller. */
+.azx-blame-row { container-type: scroll-state; position: sticky; right: 8px; display: inline-flex; height: 1em; margin-left: 24px; vertical-align: top; line-height: 14px; }
+.azx-blame-row .azx-blame-note { height: 14px; }
+@container scroll-state(stuck: right) {
+  .azx-blame-note { padding: 0 6px; border-radius: 2px; background: var(--background-color, Canvas); }
+}
+
+.azx-blame-old { color: var(--status-warning-text, #b85e06); }
+
+.azx-blame-tag { margin-right: 6px; font-weight: 600; }
+.azx-blame-mine { color: var(--communication-foreground, LinkText); }
+
+.azx-blame-card { position: fixed; z-index: 1000; box-sizing: border-box; width: max-content; max-width: min(480px, 90vw); line-height: 20px; }
+.azx-blame-subject { font-weight: 600; overflow-wrap: anywhere; }
+.azx-blame-body { max-height: 240px; margin-top: 4px; overflow-y: auto; white-space: pre-wrap; overflow-wrap: anywhere; font-size: 12px; line-height: 18px; }
+.azx-blame-author { margin-top: 8px; }
+.azx-blame-author time { display: block; }
+.azx-blame-author time, .azx-blame-hint, .azx-blame-links { color: var(--text-secondary-color, GrayText); font-size: 12px; }
+.azx-blame-links { display: flex; flex-wrap: wrap; gap: 4px 16px; margin-top: 8px; }
+.azx-blame-hint { margin-top: 8px; }
+
+.azx-other-pr-note {
+  display: flex;
+  flex-wrap: wrap;
+  flex-shrink: 0;
+  gap: 4px 24px;
+  padding: 8px 16px;
+  border-bottom: 1px solid var(--border-subtle-color, rgba(0, 0, 0, 0.08));
+  font-size: 14px;
+}
+
+/* Monaco sets the box. The line numbers are on its left, the plus or minus sign is in its middle. */
+.azx-other-pr-line { box-sizing: border-box; border-left: 3px solid #8764b8; }
