@@ -31,21 +31,25 @@ export const CopiedTip = ({ anchor, text = 'Copied to clipboard!' }: { anchor: E
   </Floating>
 )
 
+const LOOKS = { subtle: 'subtle', header: 'bolt-header-command-item-button' }
+
 interface IconButtonProps {
   icon: string
   label: string
   onClick: () => void
   expanded?: boolean
+  /** `header` is the gray button at the right of a section title. */
+  look?: keyof typeof LOOKS
 }
 
 /** The same markup as the icon buttons of Azure DevOps. */
-export const IconButton = ({ icon, label, onClick, expanded }: IconButtonProps) => (
+export const IconButton = ({ icon, label, onClick, expanded, look = 'subtle' }: IconButtonProps) => (
   <button
     type="button"
     title={label}
     aria-label={label}
     aria-expanded={expanded}
-    className="bolt-button bolt-icon-button enabled subtle icon-only bolt-focus-treatment"
+    className={`bolt-button bolt-icon-button enabled ${LOOKS[look]} icon-only bolt-focus-treatment`}
     onClick={onClick}
   >
     <span className="fluent-icons-enabled">
