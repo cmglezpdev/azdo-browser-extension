@@ -6,6 +6,8 @@ It is not affiliated with Microsoft.
 
 ## Features
 
+Every feature is on at first. You can turn each one off in the [settings](#settings).
+
 ### Pull request list
 
 | Feature | Description |
@@ -85,11 +87,10 @@ After a new build, click the reload arrow on the extension's card, then reload t
 
 | Setting | Description | Default |
 | --- | --- | --- |
+| **Features** | A switch for each feature. A change shows at once in the open tabs. | All on |
+| **Test files** | Patterns that **Hide tests** uses. | Common .NET and JavaScript names |
 | **Bot names** | Display names of your review bots, one per line. | `Cursor` |
 | **Close bot summary comments** | Only on your pull requests, on every one you open, or off. | Only on yours |
-| **Show active comments first** | Opens the discussion on the active comments. | On |
-| **Fold resolved comments and pushes** | Shows resolved comments and pushes as one line until you click them. | On |
-| **Test files** | Patterns that **Hide tests** uses. | Common .NET and JavaScript names |
 | **Prompts** | Edit, add or remove the prompts that the copy buttons fill in. | One of each kind |
 
 ## Privacy

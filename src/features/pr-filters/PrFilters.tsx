@@ -20,17 +20,19 @@ const byName = new Intl.Collator(undefined, { numeric: true }).compare
 /** Filters for the PR list, and tabs inside the sections that hold only the user's own PRs. */
 export function PrFilters({ repoRef, settings }: { repoRef: RepoRef; settings: Settings }) {
   const sections = useSections()
-  const [barEnd] = useAnchors(BAR_END)
+  const [nativeBarEnd] = useAnchors(BAR_END)
+  const barEnd = settings.prFilters ? nativeBarEnd : undefined
   const [saved, setFilter] = useSessionState(`azx-pr-filter:${repoUrl(repoRef)}`, NO_FILTER)
   const [chosenViews, setChosenViews] = useSessionState<Record<string, string>>(`azx-pr-views:${repoUrl(repoRef)}`, {})
   const filter = barEnd ? saved : NO_FILTER
   const filtering = isSet(filter)
-  useOpenBar(barEnd !== undefined, isSet(saved))
-  useClearButton(() => setFilter(NO_FILTER))
-  useAllRows(filtering)
+  useOpenBar(barEnd !== undefined, settings.prFilters && isSet(saved))
+  useClearButton(() => settings.prFilters && setFilter(NO_FILTER))
+  useAllRows({ onMine: barEnd !== undefined || settings.sectionTabs, onActive: filtering })
 
   const rows = sections.flatMap((section) => section.rows)
-  const asked = new Set((filtering ? sections : sections.filter(({ title }) => title)).flatMap((section) => section.rows.map(({ prId }) => prId)))
+  const askedSections = sections.filter(({ title }) => filtering || (settings.sectionTabs && title))
+  const asked = new Set(askedSections.flatMap((section) => section.rows.map(({ prId }) => prId)))
   const me = useMe(repoRef.orgUrl)
   const prs = useKnownPullRequests(repoRef, [...asked])
   const threads = useThreadsOf(repoRef, [...asked])
@@ -50,7 +52,7 @@ export function PrFilters({ repoRef, settings }: { repoRef: RepoRef; settings: S
   const fits = (row: Row, wanted: PrFilter) => matches(wanted, facts.get(row)!, now)
   const tabbed = sections.flatMap(({ title, hasNativeTabs, hasMore, rows: own }) => {
     const isMine = meId !== null && own.length > 0 && own.every(({ prId }) => prs.get(prId)?.author.id === meId)
-    if (!title || hasNativeTabs || !isMine) return []
+    if (!settings.sectionTabs || !title || hasNativeTabs || !isMine) return []
     const views = countViews(own.filter((row) => fits(row, filter)).map((row) => facts.get(row)!), now)
     if (views.length < 2) return []
     const name = title.firstElementChild?.textContent ?? ''

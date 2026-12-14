@@ -2,6 +2,7 @@ import { useEffect, useLayoutEffect, useState, type ReactNode } from 'react'
 import type { PrRoute } from '@/app/App'
 import { Slot } from '@/app/dom'
 import { HIDDEN } from '@/app/hiddenRows'
+import type { Settings } from '@/app/settings'
 import { useThreads } from '@/azdo/queries'
 import { FEED_ROW, type Push } from '@/bridge/protocol'
 import { excerpt } from '@/domain/excerpt'
@@ -20,7 +21,7 @@ interface ResolvedRow extends Row {
 }
 
 /** Folds each resolved comment and each push of the overview to one line, and neighbouring comments to one bar. */
-export function FoldedFeed({ route }: { route: PrRoute }) {
+export function FoldedFeed({ route, settings }: { route: PrRoute; settings: Settings }) {
   const { repoRef, prId, threadId } = route
   const { data: threads = [], isSuccess } = useThreads(repoRef, prId)
   const feed = useFeed()
@@ -91,7 +92,7 @@ export function FoldedFeed({ route }: { route: PrRoute }) {
       ...run.map(({ card, element, thread }) => (
         <Slot key={thread.id} anchor={card} place="prepend" className={`azx-fold ${spacing(element)}`}>
           <Toggle open={expanded.has(thread.id)} onToggle={(open) => setExpanded(toggle(expanded, [thread.id], open))}>
-            <Summary thread={thread} names={names} open={expanded.has(thread.id)} />
+            <Summary thread={thread} names={names} materialIcons={settings.materialIcons} open={expanded.has(thread.id)} />
           </Toggle>
         </Slot>
       )),
@@ -118,11 +119,18 @@ function Toggle({ open, onToggle, children }: { open: boolean; onToggle: (open: 
   )
 }
 
-function Summary({ thread: { file, comments }, names, open }: { thread: Thread; names: ReadonlyMap<string, string>; open: boolean }) {
+interface SummaryProps {
+  thread: Thread
+  names: ReadonlyMap<string, string>
+  materialIcons: boolean
+  open: boolean
+}
+
+function Summary({ thread: { file, comments }, names, materialIcons, open }: SummaryProps) {
   const [{ author, text }] = comments
   return (
     <span className={open ? 'screen-reader-only' : 'azx-fold-summary'}>
-      {file && <FileIcon path={file.path} kind="file" />}
+      {file && <FileIcon path={file.path} kind="file" material={materialIcons} />}
       <strong>{file ? fileName(file.path) : author.name}</strong>{' '}
       <span className="azx-fold-detail">{file ? `${file.path}${file.line === null ? '' : `:${file.line}`}` : excerpt(text, names)}</span>
     </span>

@@ -1,4 +1,5 @@
 import type { BrowserContext, Page } from '@playwright/test'
+import { FEATURE_GROUPS } from '../src/app/features'
 import { DEFAULT_PROMPTS } from '../src/domain/prompts'
 import { expect, test } from './harness'
 
@@ -10,17 +11,14 @@ async function openSettings(context: BrowserContext, page: Page) {
 
 const saved = (page: Page) => expect(page.getByRole('status').filter({ hasText: /^Saved$/ })).toBeVisible()
 const prompt = (page: Page, name: string) => page.getByRole('article', { name, exact: true })
+const feature = (page: Page, label: string) => page.getByRole('checkbox', { name: new RegExp(`^${label}`) })
 const promptText = (page: Page, name: string) => prompt(page, name).getByRole('textbox', { name: 'Prompt' })
 
 test('every setting shows its default, and a change is still there after a reload', async ({ context, page }) => {
   await openSettings(context, page)
   const bots = page.getByLabel('Bot names')
-  const active = page.getByRole('checkbox', { name: 'Show active comments first' })
-  const fold = page.getByRole('checkbox', { name: 'Fold resolved comments and pushes' })
   await expect(bots).toHaveValue('Cursor')
   await expect(page.getByRole('radio', { name: 'Only on my pull requests' })).toBeChecked()
-  await expect(active).toBeChecked()
-  await expect(fold).toBeChecked()
   await expect(page.getByLabel('Test files')).toHaveValue(/\*\*\/\*\.test\.\*/)
 
   await bots.click()
@@ -28,19 +26,42 @@ test('every setting shows its default, and a change is still there after a reloa
   await page.keyboard.type('\nReview Bot \n')
   await expect(bots).toHaveValue('Cursor\nReview Bot \n')
   await page.getByRole('radio', { name: 'Off' }).check()
-  await active.uncheck()
-  await fold.uncheck()
   await page.getByLabel('Test files').fill('**/*.check.ts')
   await saved(page)
 
   await page.reload()
   await expect(bots).toHaveValue('Cursor\nReview Bot')
   await expect(page.getByRole('radio', { name: 'Off' })).toBeChecked()
-  await expect(active).not.toBeChecked()
-  await expect(fold).not.toBeChecked()
   await expect(page.getByLabel('Test files')).toHaveValue('**/*.check.ts')
   await page.getByRole('button', { name: 'Reset to defaults' }).click()
   await expect(page.getByLabel('Test files')).toHaveValue(/\*\*\/tests\/\*\*/)
+})
+
+test('every feature has a switch that is on, and one turned off is still off after a reload', async ({ context, page }) => {
+  await openSettings(context, page)
+  const labels = FEATURE_GROUPS.flatMap(({ features }) => features.map(({ label }) => label))
+  await expect(page.getByRole('checkbox')).toHaveCount(labels.length)
+  for (const label of labels) await expect(feature(page, label)).toBeChecked()
+
+  await feature(page, 'Merge order').uncheck()
+  await saved(page)
+  await page.reload()
+  await expect(feature(page, 'Merge order')).not.toBeChecked()
+  await expect(page.getByRole('checkbox', { checked: true })).toHaveCount(labels.length - 1)
+})
+
+test('a setting that needs a feature shows only while that feature is on', async ({ context, page }) => {
+  await openSettings(context, page)
+  const preview = feature(page, 'Comment preview')
+  await feature(page, 'Open comments by author').uncheck()
+  await expect(preview).toHaveCount(0)
+  await feature(page, 'Open comments by author').check()
+  await expect(preview).toBeChecked()
+
+  await feature(page, 'Hide tests').uncheck()
+  await expect(page.getByLabel('Test files')).toHaveCount(0)
+  await feature(page, 'Hide tests').check()
+  await expect(page.getByLabel('Test files')).toHaveValue(/\*\*\/\*\.test\.\*/)
 })
 
 test('prompts can be added, filled with values, removed and reset', async ({ context, page }) => {
