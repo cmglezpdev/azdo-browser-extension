@@ -1,4 +1,4 @@
-import { QueryClient, useInfiniteQuery, useQueries, useQuery } from '@tanstack/react-query'
+import { keepPreviousData, QueryClient, useInfiniteQuery, useQueries, useQuery } from '@tanstack/react-query'
 import { useEffect, useMemo, useRef } from 'react'
 import { joinHistory, traceLines, type Origin } from '@/domain/blame'
 import type { Commit, PullRequest, RepoRef, Thread } from '@/domain/model'
@@ -195,6 +195,16 @@ export const useRepoFiles = (repoRef: RepoRef, commit: string | undefined, enabl
     queryFn: () => azdo.getRepoFiles(repoRef, commit!),
     enabled: enabled && Boolean(commit),
     ...FOREVER,
+  })
+
+export const useWorkTimes = (repoRef: RepoRef, ids: number[]) =>
+  useQuery({
+    queryKey: ['work-times', repoRef, ids],
+    queryFn: () => azdo.getWorkTimes(repoRef, ids),
+    enabled: ids.length > 0,
+    // The user logs time in another tab and comes back to see it.
+    staleTime: 0,
+    placeholderData: keepPreviousData,
   })
 
 export interface FileBlame {

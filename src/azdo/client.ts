@@ -1,6 +1,7 @@
 import type { Change, Comment, Commit, Conflict, FileMap, Person, PullRequest, RepoRef, Thread, ThreadStatus } from '@/domain/model'
 import type { PrCommits } from '@/domain/stack'
 import type { Revision } from '@/domain/blame'
+import type { WorkTime } from '@/domain/workTime'
 
 export class AzdoError extends Error {
   constructor(
@@ -325,6 +326,18 @@ export async function getRevisions(pr: PullRequest, path: string, commits: strin
         .map((block) => ({ parentLine: block.oLine, line: block.mLine, count: block.mLinesCount })),
     })),
   }))
+}
+
+const ESTIMATE = 'Microsoft.VSTS.Scheduling.OriginalEstimate'
+const COMPLETED = 'Microsoft.VSTS.Scheduling.CompletedWork'
+
+/** Without the work items that the user cannot read. */
+export async function getWorkTimes(repoRef: RepoRef, ids: number[]): Promise<ReadonlyMap<number, WorkTime>> {
+  const url = `${projectApi(repoRef)}/wit/workitems?${query({ ids: ids.join(), fields: [ESTIMATE, COMPLETED].join(), errorPolicy: 'omit' })}`
+  const { value } = await request<{ value: ({ id: number; fields: { [ESTIMATE]?: number; [COMPLETED]?: number } } | null)[] }>(url)
+  return new Map(
+    value.flatMap((item) => (item ? [[item.id, { spent: item.fields[COMPLETED] ?? null, estimate: item.fields[ESTIMATE] ?? null }] as const] : [])),
+  )
 }
 
 export interface CheckFailure {
