@@ -1,6 +1,6 @@
 # Refined AzDO
 
-A browser extension that improves the Azure DevOps pull request pages, in the spirit of Refined GitHub. It works on `dev.azure.com` and `*.visualstudio.com`, in Brave, Chrome, Edge and other Chromium browsers.
+A browser extension that improves the pull request and file pages of Azure DevOps, in the spirit of Refined GitHub. It works on `dev.azure.com` and `*.visualstudio.com`, in Brave, Chrome, Edge and other Chromium browsers.
 
 It is not affiliated with Microsoft.
 
@@ -36,6 +36,12 @@ It is not affiliated with Microsoft.
 | **Changes from other pull requests** | When another open pull request is merged into yours, its files carry its number and its lines are marked. |
 | **Only my changes** | Hides the files that came from those other pull requests. |
 | **Blame on click** | Click a line to see who last changed it, when, and in which pull request. Orange means over a year ago. Blame follows moved files. |
+
+### File and folder icons
+
+| Feature | Description |
+| --- | --- |
+| **Material icons** | Files and folders show their [Material Icon Theme](https://github.com/material-extensions/vscode-material-icon-theme) icon, the same ones as in Material Icons for GitHub. They are in **Repos > Files** and in the changed files of pull requests, commits and branch comparisons. |
 
 ## Install
 
@@ -86,3 +92,5 @@ See [AGENTS.md](AGENTS.md) for the layout and the rules of the code.
 ## License
 
 [MIT](LICENSE)
+
+The file and folder icons come from [Material Icon Theme](https://github.com/material-extensions/vscode-material-icon-theme), also under the MIT license.

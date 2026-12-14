@@ -1,6 +1,6 @@
 # Refined AzDO
 
-A Chromium extension that improves the Azure DevOps pull request pages. WXT, React 19, TypeScript.
+A Chromium extension that improves the pull request and file pages of Azure DevOps. WXT, React 19, TypeScript.
 
 ## Commands
 
@@ -28,6 +28,7 @@ A Chromium extension that improves the Azure DevOps pull request pages. WXT, Rea
 - Prefer stable hooks for selectors, in this order: our `data-azx-*` attributes, `repos-*` classes, `__bolt-*` ids, roles. Never match on visible text that can be translated or change.
 - If a selector matches nothing, the feature shows nothing. It never breaks the page.
 - Take colors from the Azure DevOps CSS variables, so light and dark themes both work. Reuse its `bolt-button` classes for buttons. Prefix our own classes with `azx-`.
+- The icon images are not in the repo. `wxt.config.ts` copies them from `material-icon-theme` into the build. To show one in our own UI, use `FileIcon`.
 - A write to Azure DevOps reads the current state first, sends only the difference, and is safe to run twice.
 - Automatic writes say what they did in a toast with an undo.
 - Comments explain why, only where the code cannot.

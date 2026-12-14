@@ -1,7 +1,7 @@
 import { useDeferredValue, useEffect, useMemo, useRef, useState, type KeyboardEvent, type ReactNode } from 'react'
 import { createFileSearch, type FileMatch } from '@/domain/fileSearch'
 import { buildTree, foldersAbove, visibleRows, type TreeRow } from '@/domain/fileTree'
-import { fileIcon } from './fileIcon'
+import { FileIcon } from '@/features/file-icons/FileIcon'
 import { Icon } from './Icon'
 import { VirtualList } from './VirtualList'
 
@@ -98,7 +98,7 @@ export function RepoTree({ files, changed, current, autoFocus, onOpen, onEscape 
     return (
       <div key={key} {...props} role="treeitem" aria-level={depth + 1} aria-expanded={isOpen} aria-selected={index === active} style={{ paddingLeft: 12 + depth * 16 }}>
         <span className="azx-chevron">{node.children && <Icon name={isOpen ? 'ChevronDownMed' : 'ChevronRightMed'} className="small" />}</span>
-        <Icon name={node.children ? 'FabricFolderFill' : fileIcon(node.path)} className={`medium${node.children ? ' repos-folder-icon' : ''}`} />
+        <FileIcon path={node.path} kind={!node.children ? 'file' : isOpen ? 'open-folder' : 'folder'} />
         <span className="azx-repo-name">{node.name}</span>
         {(changed.has(node.path) || (node.children && changedFolders.has(node.path))) && <span className="azx-changed-dot" />}
       </div>
@@ -110,7 +110,7 @@ export function RepoTree({ files, changed, current, autoFocus, onOpen, onEscape 
     const { key, ...props } = rowProps(index, match.path)
     return (
       <div key={key} {...props} role="option" aria-selected={index === active} style={{ paddingLeft: 12 }}>
-        <Icon name={fileIcon(match.path)} className="medium" />
+        <FileIcon path={match.path} kind="file" />
         <MatchedPath match={match} />
         {changed.has(match.path) && <span className="azx-changed-dot" />}
       </div>
