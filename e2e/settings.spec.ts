@@ -16,7 +16,7 @@ test('every setting shows its default, and a change is still there after a reloa
   await openSettings(context, page)
   const bots = page.getByLabel('Bot names')
   const active = page.getByRole('checkbox', { name: 'Show active comments first' })
-  const fold = page.getByRole('checkbox', { name: 'Fold resolved comments' })
+  const fold = page.getByRole('checkbox', { name: 'Fold resolved comments and pushes' })
   await expect(bots).toHaveValue('Cursor')
   await expect(page.getByRole('radio', { name: 'Only on my pull requests' })).toBeChecked()
   await expect(active).toBeChecked()

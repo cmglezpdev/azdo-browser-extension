@@ -3,14 +3,14 @@ import type { PrRoute } from '@/app/App'
 import { Slot } from '@/app/dom'
 import { HIDDEN } from '@/app/hiddenRows'
 import { useThreads } from '@/azdo/queries'
-import { FEED_ROW } from '@/bridge/protocol'
+import { FEED_ROW, type Push } from '@/bridge/protocol'
 import { excerpt } from '@/domain/excerpt'
 import type { Thread } from '@/domain/model'
 import { resolvedRuns } from '@/domain/resolvedRuns'
 import { authorNames } from '@/domain/threads'
 import { FileIcon } from '@/features/file-icons/FileIcon'
 import { useAllRows, useFeed, useScrollToThread, type Row } from './feed'
-import './resolved-comments.css'
+import './folded-feed.css'
 
 type Ids = ReadonlySet<number>
 
@@ -19,8 +19,8 @@ interface ResolvedRow extends Row {
   thread: Thread
 }
 
-/** Folds each resolved comment of the overview to one line, and neighbours to one bar. */
-export function ResolvedComments({ route }: { route: PrRoute }) {
+/** Folds each resolved comment and each push of the overview to one line, and neighbouring comments to one bar. */
+export function FoldedFeed({ route }: { route: PrRoute }) {
   const { repoRef, prId, threadId } = route
   const { data: threads = [], isSuccess } = useThreads(repoRef, prId)
   const feed = useFeed()
@@ -28,6 +28,7 @@ export function ResolvedComments({ route }: { route: PrRoute }) {
   const [expanded, setExpanded] = useState<Ids>(new Set())
   /** The threads of the open groups. By thread, so that a group stays open while threads join or leave it. */
   const [opened, setOpened] = useState<Ids>(new Set())
+  const [expandedPushes, setExpandedPushes] = useState<Ids>(new Set())
 
   const threadOf = new Map(threads.map((thread) => [thread.id, thread]))
   const rows = feed.map((row) => {
@@ -37,6 +38,22 @@ export function ResolvedComments({ route }: { route: PrRoute }) {
   const runs = resolvedRuns(rows) as ResolvedRow[][]
   const isOpen = (run: ResolvedRow[]) => run.length === 1 || run.some(({ thread }) => opened.has(thread.id))
   const hidden = new Set(runs.filter((run) => !isOpen(run)).flatMap((run) => run.slice(1).map(({ element }) => element)))
+  const pushes = feed.flatMap(({ card, push, element }) => (card && push ? [{ card, element, push: JSON.parse(push) as Push }] : []))
+
+  const groupOf = new Map(runs.filter((run) => run.length > 1 && isOpen(run)).flatMap((run) => run.map(({ element }) => [element, run])))
+  const lines = new Set([
+    ...runs.filter((run) => (run.length > 1 ? !isOpen(run) : !expanded.has(run[0]!.thread.id))).map((run) => run[0]!.element),
+    ...pushes.filter(({ push }) => !expandedPushes.has(push.id)).map(({ element }) => element),
+  ])
+  const visible = feed.map(({ element }) => element).filter((element) => !hidden.has(element))
+  /** Less space under a line before another line, and under a comment before the next one of its open group. */
+  const spacing = (element: Element) => {
+    const next = visible[visible.indexOf(element) + 1]
+    if (!next) return ''
+    const group = groupOf.get(element)
+    const isTight = group ? groupOf.get(next) === group : lines.has(element) && lines.has(next)
+    return isTight ? 'azx-fold-tight' : ''
+  }
 
   useEffect(() => {
     if (threadId === null) return
@@ -59,18 +76,27 @@ export function ResolvedComments({ route }: { route: PrRoute }) {
   useEffect(() => () => document.querySelectorAll(`${FEED_ROW}[${HIDDEN}]`).forEach((row) => row.removeAttribute(HIDDEN)), [])
 
   const names = authorNames(threads)
-  return runs.flatMap((run) => [
-    run.length > 1 && (
-      <GroupBar key={`group-${run[0]!.thread.id}`} run={run} open={isOpen(run)} onToggle={(open) => setOpened(toggle(opened, idsOf(run), open))} />
-    ),
-    ...run.map(({ card, thread }, index) => (
-      <Slot key={thread.id} anchor={card} place="prepend" className={`azx-resolved ${isOpen(run) && index < run.length - 1 ? 'azx-resolved-tight' : ''}`}>
-        <Toggle open={expanded.has(thread.id)} onToggle={(open) => setExpanded(toggle(expanded, [thread.id], open))}>
-          <Summary thread={thread} names={names} open={expanded.has(thread.id)} />
+  return [
+    ...pushes.map(({ card, element, push }) => (
+      <Slot key={`push-${push.id}`} anchor={card} place="prepend" className={`azx-fold ${spacing(element)}`}>
+        <Toggle open={expandedPushes.has(push.id)} onToggle={(open) => setExpandedPushes(toggle(expandedPushes, [push.id], open))}>
+          <PushSummary push={push} open={expandedPushes.has(push.id)} />
         </Toggle>
       </Slot>
     )),
-  ])
+    ...runs.flatMap((run) => [
+      run.length > 1 && (
+        <GroupBar key={`group-${run[0]!.thread.id}`} run={run} className={spacing(run[0]!.element)} open={isOpen(run)} onToggle={(open) => setOpened(toggle(opened, idsOf(run), open))} />
+      ),
+      ...run.map(({ card, element, thread }) => (
+        <Slot key={thread.id} anchor={card} place="prepend" className={`azx-fold ${spacing(element)}`}>
+          <Toggle open={expanded.has(thread.id)} onToggle={(open) => setExpanded(toggle(expanded, [thread.id], open))}>
+            <Summary thread={thread} names={names} open={expanded.has(thread.id)} />
+          </Toggle>
+        </Slot>
+      )),
+    ]),
+  ]
 }
 
 const idsOf = (run: ResolvedRow[]) => run.map(({ thread }) => thread.id)
@@ -83,7 +109,7 @@ function toggle(ids: Ids, changed: number[], on: boolean): Ids {
 
 function Toggle({ open, onToggle, children }: { open: boolean; onToggle: (open: boolean) => void; children: ReactNode }) {
   return (
-    <button type="button" className="azx-resolved-toggle bolt-focus-treatment" aria-expanded={open} onClick={() => onToggle(!open)}>
+    <button type="button" className="azx-fold-toggle bolt-focus-treatment" aria-expanded={open} onClick={() => onToggle(!open)}>
       <span className="fluent-icons-enabled">
         <span aria-hidden="true" className={`flex-noshrink fabric-icon ms-Icon--${open ? 'ChevronDownMed' : 'ChevronRightMed'} small`} />
       </span>
@@ -95,24 +121,35 @@ function Toggle({ open, onToggle, children }: { open: boolean; onToggle: (open: 
 function Summary({ thread: { file, comments }, names, open }: { thread: Thread; names: ReadonlyMap<string, string>; open: boolean }) {
   const [{ author, text }] = comments
   return (
-    <span className={open ? 'screen-reader-only' : 'azx-resolved-summary'}>
+    <span className={open ? 'screen-reader-only' : 'azx-fold-summary'}>
       {file && <FileIcon path={file.path} kind="file" />}
       <strong>{file ? fileName(file.path) : author.name}</strong>{' '}
-      <span className="azx-resolved-detail">{file ? `${file.path}${file.line === null ? '' : `:${file.line}`}` : excerpt(text, names)}</span>
+      <span className="azx-fold-detail">{file ? `${file.path}${file.line === null ? '' : `:${file.line}`}` : excerpt(text, names)}</span>
+    </span>
+  )
+}
+
+function PushSummary({ push: { author, count, titles }, open }: { push: Push; open: boolean }) {
+  return (
+    <span className={open ? 'screen-reader-only' : 'azx-fold-summary'}>
+      <strong>
+        {author} pushed {count} {count === '1' ? 'commit' : 'commits'}
+      </strong>{' '}
+      <span className="azx-fold-detail">{titles.join(', ')}</span>
     </span>
   )
 }
 
 const fileName = (path: string) => path.split('/').pop()!
 
-function GroupBar({ run, open, onToggle }: { run: ResolvedRow[]; open: boolean; onToggle: (open: boolean) => void }) {
+function GroupBar({ run, className, open, onToggle }: { run: ResolvedRow[]; className: string; open: boolean; onToggle: (open: boolean) => void }) {
   const files = new Set(run.flatMap(({ thread }) => (thread.file ? [fileName(thread.file.path)] : [])))
   return (
-    <Slot anchor={run[0]!.card} place="before" className="azx-resolved-group">
+    <Slot anchor={run[0]!.card} place="before" className={`azx-fold-group ${className}`}>
       <Toggle open={open} onToggle={onToggle}>
-        <span className="azx-resolved-summary">
+        <span className="azx-fold-summary">
           <strong>{run.length} resolved comments</strong>{' '}
-          <span className="azx-resolved-detail">{[...files].join(', ')}</span>
+          <span className="azx-fold-detail">{[...files].join(', ')}</span>
         </span>
       </Toggle>
     </Slot>

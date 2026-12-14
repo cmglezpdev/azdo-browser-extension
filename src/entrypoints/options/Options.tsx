@@ -61,12 +61,12 @@ export function Options() {
         <label className="choice">
           <input
             type="checkbox"
-            checked={settings.collapseResolvedComments}
-            onChange={(event) => change({ collapseResolvedComments: event.target.checked })}
+            checked={settings.foldFeed}
+            onChange={(event) => change({ foldFeed: event.target.checked })}
           />
           <span>
-            Fold resolved comments
-            <span className="hint">Shows each one as a single line, and neighbours as one bar. A click opens them.</span>
+            Fold resolved comments and pushes
+            <span className="hint">Shows each one as a single line, and neighbouring comments as one bar. A click opens them.</span>
           </span>
         </label>
         <ListField

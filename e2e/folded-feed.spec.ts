@@ -1,8 +1,9 @@
-import type { Page } from '@playwright/test'
+import type { Locator, Page } from '@playwright/test'
 import { expect, LIVE, mockFeed, rawThread, saveSettings, test } from './harness'
 
 const PR = `${LIVE.repo}/pullrequest/${LIVE.prId}`
 const filterOf = (page: Page) => page.locator('.repos-activity-filter-dropdown button')
+const native = (page: Page) => page.locator('.iteration-card-header:visible')
 const line = (page: Page, name: string | RegExp) => page.getByRole('button', { name, exact: true })
 const bar = (page: Page, count: number) => page.getByRole('button', { name: new RegExp(`^${count} resolved comments`) })
 
@@ -68,6 +69,45 @@ test('neighbours share one bar that opens into lines, and a pending comment spli
   await bar(page, 3).click()
   await expect(lines).toHaveCount(0)
   await expect(page.getByText('Second finding')).toBeHidden()
+})
+
+test('a push is one line until a click, also with a comment group between two', async ({ context, page }) => {
+  await mockFeed(
+    context,
+    [onPr('One'), onPr('Two'), onPr('Still open', { status: 'active' })],
+    [
+      { above: 0, commits: ['fix: the title\n\nWith a body', 'refactor: the footer'] },
+      { above: 0, commits: ['docs: a word'] },
+      { above: 2, commits: ['a', 'b', 'c', 'd', 'e', 'f'], hasMoreCommits: true },
+    ],
+  )
+  await page.goto(PR)
+  const push = line(page, 'Ana pushed 2 commits fix: the title, refactor: the footer')
+  await expect(push).toHaveAttribute('aria-expanded', 'false')
+  await expect(line(page, 'Ana pushed 1 commit docs: a word')).toBeVisible()
+  await expect(line(page, 'Ana pushed 6+ commits a, b, c, d, e')).toBeVisible()
+  await expect(native(page)).toHaveCount(0)
+  await expect(page.locator('.iteration-commits-table:visible')).toHaveCount(0)
+
+  const gapTo = async (next: Locator) => (await next.boundingBox())!.y - (await push.boundingBox())!.y - (await push.boundingBox())!.height
+  expect(await gapTo(line(page, 'Ana pushed 1 commit docs: a word'))).toBe(4)
+
+  await push.click()
+  await expect(native(page)).toHaveText([/Ana pushed 2 commits/])
+  await expect(page.locator('.commit-title:visible')).toHaveText([/fix: the title/, 'refactor: the footer'])
+  await expect(push).toHaveAttribute('aria-expanded', 'true')
+  await push.click()
+  await expect(native(page)).toHaveCount(0)
+})
+
+test('a new target branch and resolved conflicts are no pushes, and stay in full', async ({ context, page }) => {
+  await mockFeed(context, [onPr('Still open', { status: 'active' })], [
+    { above: 0, commits: ['a commit'], reason: 16 },
+    { above: 0, commits: [], reason: 32 },
+  ])
+  await page.goto(PR)
+  await expect(native(page)).toHaveText([/Ana .*old.*new/, /Ana /])
+  await expect(page.getByRole('button', { name: /^Ana pushed/ })).toHaveCount(0)
 })
 
 test('a comment folds when it is resolved, keeps a reply that is being written, and unfolds when it is active again', async ({ context, page }) => {
@@ -139,17 +179,19 @@ test('a run longer than what the page draws at once is one bar', async ({ contex
   await mockFeed(context, Array.from({ length: 350 }, (_, index) => onPr(`Finding ${index}`)))
   await page.goto(PR)
   await expect(bar(page, 350)).toBeVisible()
-  await expect(page.getByText('copilot pushed 1 commit').last()).toBeVisible()
+  await expect(line(page, /^copilot pushed 1 commit/).last()).toBeVisible()
 })
 
-test('with the setting off, also while the page is open, every comment is in full', async ({ context, page }) => {
-  await mockFeed(context, [onPr('One'), onPr('Two'), onPr('Still open', { status: 'active' })])
+test('with the setting off, also while the page is open, every comment and push is in full', async ({ context, page }) => {
+  await mockFeed(context, [onPr('One'), onPr('Two'), onPr('Still open', { status: 'active' })], [{ above: 0, commits: ['fix: the title'] }])
   await page.goto(PR)
   await expect(bar(page, 2)).toBeVisible()
-  await saveSettings(context, { collapseResolvedComments: false })
+  await expect(native(page)).toHaveCount(0)
+  await saveSettings(context, { foldFeed: false })
   const thread = (text: string) => page.locator('.repos-discussion-thread', { hasText: text })
   await expect(thread('One')).toBeVisible()
   await expect(thread('Two')).toBeVisible()
+  await expect(native(page).first()).toHaveText(/Ana pushed 1 commit/)
   await expect(bar(page, 2)).toHaveCount(0)
   await page.reload()
   await expect(thread('Two')).toBeVisible()

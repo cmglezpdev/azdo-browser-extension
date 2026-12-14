@@ -7,6 +7,8 @@ export interface Row extends FeedRow {
   element: Element
   /** Azure DevOps draws another card when it loads the comment. */
   card: Element | null
+  /** A `Push` as JSON, or null when the row is not one. */
+  push: string | null
 }
 
 const readFeed = (): Row[] =>
@@ -17,6 +19,7 @@ const readFeed = (): Row[] =>
       card: element.querySelector('.bolt-card'),
       threadId: id === null ? null : Number(id),
       resolved: element.hasAttribute(ATTR.isResolved),
+      push: element.getAttribute(ATTR.push),
     }
   })
 

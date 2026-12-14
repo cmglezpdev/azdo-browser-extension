@@ -29,7 +29,19 @@ export const ATTR = {
   thread: 'data-azx-thread',
   /** On such a row, when the thread is resolved, closed, won't fix or by design. */
   isResolved: 'data-azx-resolved',
+  /** On a row of the feed that shows pushed commits: a `Push` as JSON. */
+  push: 'data-azx-push',
 } as const
+
+export interface Push {
+  /** The number in the timeline. */
+  id: number
+  author: string
+  /** As the page shows it: `100+` when the page did not load them all. */
+  count: string
+  /** The titles of the commits in the card, which are at most 5. */
+  titles: string[]
+}
 
 export const PR_LIST = '.repos-pr-list'
 export const TREE = '.repos-changes-explorer-tree'
