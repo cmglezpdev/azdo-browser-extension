@@ -27,6 +27,8 @@
 }
 .azx-menu button:hover, .azx-menu button:focus-visible { outline: 0; background: color-mix(in srgb, currentColor 8%, transparent); }
 .azx-menu button[aria-disabled='true'] { color: var(--text-disabled-color, GrayText); cursor: default; }
+.azx-menu button[role='menuitemcheckbox'] { position: relative; padding-left: 36px; }
+.azx-check { position: absolute; left: 12px; }
 .azx-reason { color: var(--text-secondary-color, GrayText); font-size: 12px; line-height: 16px; }
 
 /* Change target */

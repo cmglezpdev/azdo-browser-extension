@@ -12,6 +12,8 @@ It is not affiliated with Microsoft.
 | --- | --- |
 | **Open comments by author** | Each row shows who wrote the open comments and how many each person has. Your own comments count as notes, so you can tell a reminder from a review. |
 | **Comment preview** | Hover the count to read the open comments, grouped by author. Each one shows its file, line and age, and links to its thread. |
+| **Filters** | Four more fields in the filter bar of **Mine** and **Active**: tags, open comments from other people, conflicts and last update. On **Active** a filter looks at every open pull request, not only the first page. It stays on when you open a pull request and come back. |
+| **Tabs for your own pull requests** | On **Mine**, your section gets tabs for the ones with open comments from other people and the ones with conflicts, with their counts. |
 | **Stacked pull requests** | `after !123` means the pull request builds on !123. Hover it to see how many commits the branch is behind. |
 
 ### Pull request page
@@ -25,6 +27,7 @@ It is not affiliated with Microsoft.
 | **Merge order** | Shows the open pull requests tied to this one, in the order to merge them. It says how each one is tied to yours and how many commits you are behind. |
 | **Prompt for a failing build** | **Copy prompt** copies the errors of the failing build, ready to paste into a coding agent. |
 | **Prompt for the comments** | Copies every active comment from other people with its file, line, replies and link. Each open comment also has its own copy button. |
+| **Prompt for the conflicts** | Copies the files in conflict and what each branch did to them. |
 
 ### Files tab
 

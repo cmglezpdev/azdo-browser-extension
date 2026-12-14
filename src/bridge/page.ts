@@ -49,15 +49,27 @@ function describeTree(tree: Element) {
 
 interface ListComponent {
   state: { virtualize?: boolean; rowCount: number }
-  setState(change: { virtualize: boolean; firstMaterialized: number; lastMaterialized: number }): void
+  setState(change: { virtualize: boolean; firstMaterialized?: number; lastMaterialized?: number }): void
 }
 
-function drawAllRows(tree: HTMLElement) {
-  for (const { stateNode } of fibers(tree)) {
+function findList(element: HTMLElement): ListComponent | undefined {
+  for (const { stateNode } of fibers(element)) {
     const list = stateNode as ListComponent | null
-    if (typeof list?.state?.virtualize !== 'boolean') continue
-    if (list.state.virtualize) list.setState({ virtualize: false, firstMaterialized: 0, lastMaterialized: list.state.rowCount - 1 })
-    return
+    if (typeof list?.state?.virtualize === 'boolean') return list
+  }
+}
+
+function drawAllRows(element: HTMLElement) {
+  const list = findList(element)
+  if (list?.state.virtualize) list.setState({ virtualize: false, firstMaterialized: 0, lastMaterialized: list.state.rowCount - 1 })
+}
+
+const drawRowsInView = (element: HTMLElement) => findList(element)?.setState({ virtualize: true })
+
+function loadMoreRows(list: HTMLElement) {
+  for (const { memoizedProps } of fibers(list)) {
+    const loadMore = memoizedProps?.loadMore as (() => void) | undefined
+    if (loadMore) return loadMore()
   }
 }
 
@@ -199,6 +211,8 @@ function markLines(target: HTMLElement, { className, lines }: Requests['azx:mark
 export function startPageBridge() {
   on('azx:mark-lines', markLines)
   on('azx:draw-all-rows', drawAllRows)
+  on('azx:draw-rows-in-view', drawRowsInView)
+  on('azx:load-more-rows', loadMoreRows)
   on('azx:show-file', showFile)
   on('azx:close-file', closeFile)
   let scheduled = false

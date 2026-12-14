@@ -1,0 +1,51 @@
+/* A second line of the native bar. Out of the flow, because the bar measures its fields to see how many fit. */
+.vss-FilterBar--list:has(> .azx-filters) { position: relative; padding-bottom: 36px; }
+.azx-filters { position: absolute; inset: auto 0 0; display: flex; align-items: center; }
+
+/* The text and height of the native Target branch field. All four fit next to the status in a 1280 px window. */
+.azx-filter-item { flex: 0 1 200px; min-width: 0; }
+.azx-filter-item:nth-child(2) { flex-basis: 260px; }
+.azx-filter-item > button {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  width: 100%;
+  height: 32px;
+  padding: 0 8px 0 12px;
+  border: 0;
+  border-radius: 2px;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.azx-filter-item > button > :first-child { flex: 1; }
+.azx-filter-item > button[data-set='true'] { font-weight: 600; }
+.azx-filter-status { flex: none; margin-left: auto; padding: 0 8px; color: var(--text-secondary-color, GrayText); }
+
+.azx-filter-menu .azx-menu { max-height: 320px; overflow-y: auto; }
+.azx-filter-menu button[role='menuitem'] {
+  position: sticky;
+  bottom: 0;
+  margin-top: 4px;
+  padding-left: 36px;
+  border-top: 1px solid var(--border-subtle-color, rgba(0, 0, 0, 0.08));
+  border-radius: 0;
+  background: var(--callout-background-color, Canvas);
+}
+.azx-filter-menu button[role='menuitem']:is(:hover, :focus-visible) { background: color-mix(in srgb, currentColor 8%, var(--callout-background-color, Canvas)); }
+
+/* As for the first row of a list where none is hidden. */
+.repos-pr-list [role='row']:nth-child(1 of [role='row']:not([data-azx-hidden])) > .bolt-table-cell { border-top-color: transparent; }
+.repos-pr-section-card:has([data-azx-hidden]):not(:has([role='row']:not([data-azx-hidden])))::after {
+  content: 'No pull requests match';
+  padding: 4px 16px 16px;
+  color: var(--text-secondary-color, GrayText);
+}
+
+/* Azure DevOps too leaves the count to the tabs, unless there are more PRs to load. */
+.repos-pr-section-header-title:has(+ .azx-section-tabs:not(.azx-has-more)) > .bolt-pill { display: none; }
+/* What `with-tabs` does to the header of a section with native tabs. */
+.repos-pr-section-header:has(.azx-section-tabs) { padding-bottom: 0; }
+.azx-section-tabs { display: block; padding-left: 4px; }

@@ -191,16 +191,42 @@ test('the prompt menu copies the failing builds and the open comments', async ({
   expect(failures).not.toContain('Lint')
 })
 
+const CONFLICTS = /pullRequests\/6\/conflicts/
+
+test('the prompt menu copies the files in conflict and what each branch did to them', async ({ context, page }) => {
+  await signInAs(context, 'me', 'Me')
+  const calls = await mockJson(context, CONFLICTS, {
+    value: [
+      { conflictId: 1, conflictType: 'editDelete', conflictPath: '/app.js' },
+      { conflictId: 2, conflictType: 'rename1to2', conflictPath: '/src/old name.ts' },
+      { conflictId: 3, conflictType: 'directoryChild', conflictPath: '/lib/a.ts' },
+    ],
+  })
+  await page.goto(PR)
+  const open = page.getByRole('button', { name: 'Copy prompt' }).first()
+  await expect(open).toBeVisible()
+  expect(calls).toHaveLength(0)
+  await open.click()
+  await page.getByRole('menuitem', { name: 'Resolve the merge conflicts' }).click()
+  await expect(page.getByText('Prompt copied!')).toBeVisible()
+  const source = 'workitem-5-create-beautiful-webpage'
+  expect(await clipboard(page)).toContain(
+    `${PR}\nBranch: ${source} into main\n\nConflicts:\n- /app.js: edited on ${source}, deleted on main\n- /src/old name.ts: renamed on ${source}, renamed on main\n- /lib/a.ts: in conflict between ${source} and main\n\nMerge the latest main into ${source}.`,
+  )
+})
+
 test('the prompt menu says why an entry has nothing to do', async ({ context, page }) => {
   await signInAs(context, LIVE.authorId)
   await mockJson(context, THREADS, { value: [rawThread('Ana', 'Old', { status: 'fixed' })] })
   await mockJson(context, POLICIES, { value: [policy('approved', 503, 'Lint')] })
+  await mockJson(context, CONFLICTS, { value: [] })
   await page.goto(PR)
   await page.getByRole('button', { name: 'Copy prompt' }).first().click()
   const failing = page.getByRole('menuitem', { name: 'Fix the failing build' })
   await expect(failing).toContainText('No failing build')
   await expect(failing).toHaveAttribute('aria-disabled', 'true')
   await expect(page.getByRole('menuitem', { name: 'Resolve the active comments' })).toContainText('No active comments')
+  await expect(page.getByRole('menuitem', { name: 'Resolve the merge conflicts' })).toContainText('No conflicts')
   await expect(filterOf(page)).toHaveText(/^Show everything/)
 })
 

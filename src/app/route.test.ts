@@ -17,8 +17,10 @@ test('opens on the overview tab when the URL names none', () => {
   expect(parseRoute('https://dev.azure.com/acme/Shop%20App/_git/web/pullrequest/42')).toMatchObject({ tab: 'overview', filePath: null })
 })
 
-test('reads the PR list', () => {
-  expect(parseRoute('https://dev.azure.com/acme/Shop%20App/_git/web/pullrequests?_a=mine')).toEqual({ kind: 'pr-list', repoRef })
+test('reads the PR list and its tab', () => {
+  const list = 'https://dev.azure.com/acme/Shop%20App/_git/web/pullrequests'
+  expect(parseRoute(`${list}?_a=completed`)).toEqual({ kind: 'pr-list', repoRef, tab: 'completed' })
+  expect(parseRoute(list)).toEqual({ kind: 'pr-list', repoRef, tab: null })
 })
 
 test('uses the repo name as the project when the URL leaves the project out', () => {

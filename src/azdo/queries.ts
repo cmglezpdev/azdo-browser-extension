@@ -1,7 +1,7 @@
 import { QueryClient, useInfiniteQuery, useQueries, useQuery } from '@tanstack/react-query'
 import { useEffect, useMemo } from 'react'
 import { joinHistory, traceLines, type Origin } from '@/domain/blame'
-import type { Commit, PullRequest, RepoRef } from '@/domain/model'
+import type { Commit, PullRequest, RepoRef, Thread } from '@/domain/model'
 import { classifyFiles, type FileOwner } from '@/domain/ownership'
 import { buildStack, type Dependency, type PrCommits, type Stack } from '@/domain/stack'
 import * as azdo from './client'
@@ -32,14 +32,35 @@ export const keys = {
 /** `data` is null when nobody is signed in and undefined while it loads. */
 export const useMe = (orgUrl: string) => useQuery({ queryKey: keys.me(orgUrl), queryFn: () => azdo.getMe(orgUrl), ...FOREVER })
 
-export const usePullRequest = (repoRef: RepoRef, prId: number) =>
-  useQuery({ queryKey: keys.pr(repoRef, prId), queryFn: () => azdo.getPullRequest(repoRef, prId) })
+const prQuery = (repoRef: RepoRef, prId: number) => ({ queryKey: keys.pr(repoRef, prId), queryFn: () => azdo.getPullRequest(repoRef, prId) })
 
-export const useThreads = (repoRef: RepoRef, prId: number) =>
-  useQuery({ queryKey: keys.threads(repoRef, prId), queryFn: () => azdo.getThreads(repoRef, prId) })
+export const usePullRequest = (repoRef: RepoRef, prId: number) => useQuery(prQuery(repoRef, prId))
+
+const threadsQuery = (repoRef: RepoRef, prId: number) => ({ queryKey: keys.threads(repoRef, prId), queryFn: () => azdo.getThreads(repoRef, prId) })
+
+export const useThreads = (repoRef: RepoRef, prId: number) => useQuery(threadsQuery(repoRef, prId))
+
+/** The threads of many PRs, without the PRs that are loading or failed. `prIds` has no duplicates. */
+export const useThreadsOf = (repoRef: RepoRef, prIds: number[]): ReadonlyMap<number, Thread[]> =>
+  useQueries({
+    queries: prIds.map((prId) => threadsQuery(repoRef, prId)),
+    combine: (results) => new Map(results.flatMap(({ data }, index) => (data ? [[prIds[index]!, data] as const] : []))),
+  })
 
 export const useActivePullRequests = (repoRef: RepoRef, enabled = true) =>
   useQuery({ queryKey: keys.activePrs(repoRef), queryFn: () => azdo.getActivePullRequests(repoRef), staleTime: 60 * SECOND, enabled })
+
+/** The active PRs, plus those of `prIds` that are not among them. The active list stops at 200. */
+export function useKnownPullRequests(repoRef: RepoRef, prIds: number[]): ReadonlyMap<number, PullRequest> {
+  const active = useActivePullRequests(repoRef)
+  const listed = new Map(active.data?.map((pr) => [pr.id, pr]))
+  const others = useQueries({
+    queries: active.isPending ? [] : prIds.filter((prId) => !listed.has(prId)).map((prId) => prQuery(repoRef, prId)),
+    combine: (results) => results.flatMap(({ data }) => (data ? [data] : [])),
+  })
+  for (const pr of others) listed.set(pr.id, pr)
+  return listed
+}
 
 const prCommitsQuery = (pr: PullRequest) => ({
   queryKey: ['pr-commits', pr.repoId, pr.id, pr.sourceCommit, pr.targetCommit],

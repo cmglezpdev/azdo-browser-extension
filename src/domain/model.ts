@@ -33,11 +33,21 @@ export interface PullRequest {
   projectId: string
   title: string
   status: 'active' | 'completed' | 'abandoned'
+  tags: string[]
+  hasConflicts: boolean
   author: Person
   sourceRef: string
   targetRef: string
   sourceCommit: string
   targetCommit: string
+}
+
+export type Change = 'added' | 'edited' | 'deleted' | 'renamed' | 'a file' | 'a directory'
+
+export interface Conflict {
+  path: string
+  /** What each branch made of the file. Null when Azure DevOps does not say it in those terms. */
+  changes: { source: Change; target: Change } | null
 }
 
 export interface Commit {

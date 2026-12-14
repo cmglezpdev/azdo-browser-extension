@@ -2,8 +2,11 @@ import type { RepoRef } from '@/domain/model'
 
 export type PrTab = 'overview' | 'files' | 'updates' | 'commits' | 'conflicts'
 
+export type PrListTab = 'mine' | 'active' | 'completed' | 'abandoned'
+
 export type Route =
-  | { kind: 'pr-list'; repoRef: RepoRef }
+  /** `tab` is null when the URL names none. Azure DevOps then opens on Mine, or on Active for a visitor. */
+  | { kind: 'pr-list'; repoRef: RepoRef; tab: PrListTab | null }
   | { kind: 'pr'; repoRef: RepoRef; prId: number; tab: PrTab; filePath: string | null }
   | { kind: 'other' }
 
@@ -21,7 +24,9 @@ export function parseRoute(href: string): Route {
   // Azure DevOps drops the project from the URL when the repo has the same name.
   const repoRef = { orgUrl, project: match.project ? decodeURIComponent(match.project) : repo, repo }
   const rest = match.rest ?? ''
-  if (/^\/pullrequests\/?$/i.test(rest)) return { kind: 'pr-list', repoRef }
+  if (/^\/pullrequests\/?$/i.test(rest)) {
+    return { kind: 'pr-list', repoRef, tab: url.searchParams.get('_a') as PrListTab | null }
+  }
   const prId = /^\/pullrequest\/(\d+)/i.exec(rest)?.[1]
   if (!prId) return { kind: 'other' }
   return {

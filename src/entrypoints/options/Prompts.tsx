@@ -5,6 +5,7 @@ import { DEFAULT_PROMPTS, PROMPT_VARIABLES, type PromptKind, type PromptPreset }
 const KINDS: Record<PromptKind, string> = {
   'failing-build': 'A failing build',
   'all-comments': 'All active comments',
+  conflicts: 'Merge conflicts',
   'one-comment': 'One comment',
 }
 

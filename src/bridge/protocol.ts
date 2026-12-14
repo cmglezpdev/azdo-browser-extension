@@ -27,6 +27,7 @@ export const ATTR = {
   originalLine: 'data-azx-original-line',
 } as const
 
+export const PR_LIST = '.repos-pr-list'
 export const TREE = '.repos-changes-explorer-tree'
 export const TREE_ROW = `${TREE} tr[role=row]`
 /** A row for a file or folder in any tree, or in the table of Repos > Files. The trees of a commit and of two branches have the role `treeitem`. */
@@ -42,8 +43,15 @@ export const FILE_VIEW = '.azx-file-view'
 export interface Requests {
   /** Sent to a code editor. Replaces the marked lines on its right side. */
   'azx:mark-lines': { className: string; lines: number[] }
-  /** Sent to the changed-files tree. Makes it draw every row, because it leaves gaps when some are hidden. */
+  /** Sent to a native list or tree. Makes it draw every row, because it leaves gaps when some are hidden. */
   'azx:draw-all-rows': null
+  /** Sent to a list that draws every row. Makes it draw only the rows in view again, as it did at first. */
+  'azx:draw-rows-in-view': null
+  /**
+   * Sent to a PR list whose last row is loading. The page loads more when it draws that row, but drops the
+   * request when the last one was under 5 seconds ago, and never asks again.
+   */
+  'azx:load-more-rows': null
   /** Sent to an empty element. Shows a read-only editor in it, or replaces the one it has. */
   'azx:show-file': { path: string; text: string }
   /** Sent to an element that shows a file. Frees the editor. */
