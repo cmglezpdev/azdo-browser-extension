@@ -7,6 +7,10 @@ export const ATTR = {
   /** On a row of the changed-files tree: the repo path of its file or folder. Elsewhere: see `commit`. */
   path: 'data-azx-path',
   isFolder: 'data-azx-folder',
+  /** On a tree row that shows a comment. Its path is the file above it. */
+  isComment: 'data-azx-comment',
+  /** On the changed-files tree: a JSON list of the files in it, with those it has not drawn yet. */
+  files: 'data-azx-files',
   /**
    * With `path`, the version on the right side of a diff editor or diff card, or the only version of a file
    * editor or file view. Missing when the page does not say which commit it shows.
@@ -21,8 +25,8 @@ export const ATTR = {
   originalLine: 'data-azx-original-line',
 } as const
 
-export const TREE_ROW = '.repos-changes-explorer-tree tr[role=row]'
-export const DIFF_EDITOR = '.vss-base-editor:has(> .monaco-diff-editor)'
+export const TREE = '.repos-changes-explorer-tree'
+export const TREE_ROW = `${TREE} tr[role=row]`
 /** Any editor of the Files tab. Azure DevOps shows an added or deleted file in a plain editor, not a diff. */
 export const CODE_EDITOR = '.vss-base-editor:has(> .monaco-diff-editor, > .monaco-editor)'
 /** One file in the list of all changed files. */
@@ -34,6 +38,8 @@ export const FILE_VIEW = '.azx-file-view'
 export interface Requests {
   /** Sent to a code editor. Replaces the marked lines on its right side. */
   'azx:mark-lines': { className: string; lines: number[] }
+  /** Sent to the changed-files tree. Makes it draw every row, because it leaves gaps when some are hidden. */
+  'azx:draw-all-rows': null
   /** Sent to an empty element. Shows a read-only editor in it, or replaces the one it has. */
   'azx:show-file': { path: string; text: string }
   /** Sent to an element that shows a file. Frees the editor. */

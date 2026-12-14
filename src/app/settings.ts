@@ -40,7 +40,7 @@ type Stored = Record<string, unknown>
 const partKey = (name: string, index: number) => `${PREFIX}${name}.${index}`
 
 function toParts(value: unknown): string[] {
-  const ascii = JSON.stringify(value).replace(/[\u007f-￿]/g, (char) => `\\u${char.charCodeAt(0).toString(16).padStart(4, '0')}`)
+  const ascii = JSON.stringify(value).replace(/[^ -~]/g, (char) => `\\u${char.charCodeAt(0).toString(16).padStart(4, '0')}`)
   return ascii.match(new RegExp(`.{1,${PART_LENGTH}}`, 'g'))!
 }
 

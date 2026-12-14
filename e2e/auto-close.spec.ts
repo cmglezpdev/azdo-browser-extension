@@ -1,5 +1,5 @@
 import type { BrowserContext, Page } from '@playwright/test'
-import { expect, LIVE, rawThread, signInAs, test, type Captured } from './harness'
+import { expect, LIVE, rawThread, saveSettings, signInAs, test, type Captured } from './harness'
 
 const PR = `${LIVE.repo}/pullrequest/${LIVE.prId}`
 const REVIEWED = 'Cursor Bugbot has reviewed your changes using high effort and found 1 potential issue.'
@@ -22,11 +22,6 @@ async function serveThreads(context: BrowserContext, threads: Record<number, Raw
     await route.fulfill({ json: thread })
   })
   return writes
-}
-
-async function saveSettings(context: BrowserContext, settings: Record<string, unknown>) {
-  const worker = context.serviceWorkers()[0] ?? (await context.waitForEvent('serviceworker'))
-  await worker.evaluate((value) => (globalThis as any).chrome.storage.sync.set({ settings: value }), settings)
 }
 
 const write = (prId: number, threadId: number, status: string) => ({

@@ -1,5 +1,6 @@
 import { join } from 'node:path'
 import { test as base, chromium, type BrowserContext, type Page } from '@playwright/test'
+import type { Settings } from '../src/app/settings'
 
 /**
  * Loads the built extension and opens real pull requests in public Azure DevOps projects, so the tests run
@@ -54,6 +55,16 @@ export async function mockJson(context: BrowserContext, url: RegExp, json: unkno
 
 export const signInAs = (context: BrowserContext, id: string, name = 'Test User') =>
   mockJson(context, /_apis\/connectionData/, { authenticatedUser: { id, providerDisplayName: name, descriptor: `aad.${id}` } })
+
+/** Saves settings the way the settings page does, in the one part that a short value needs. */
+export async function saveSettings(context: BrowserContext, settings: Partial<Settings>) {
+  const worker = context.serviceWorkers()[0] ?? (await context.waitForEvent('serviceworker'))
+  const items = Object.entries(settings).flatMap(([name, value]) => [
+    [`settings.${name}`, 1],
+    [`settings.${name}.0`, JSON.stringify(value)],
+  ])
+  await worker.evaluate((stored) => (globalThis as any).chrome.storage.sync.set(stored), Object.fromEntries(items))
+}
 
 let nextThreadId = 900_000
 

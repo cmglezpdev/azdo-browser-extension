@@ -1,4 +1,5 @@
 import { QueryClientProvider } from '@tanstack/react-query'
+import { Component, type ReactNode } from 'react'
 import { queryClient } from '@/azdo/queries'
 import { AutoClose } from '@/features/auto-close/AutoClose'
 import { Blame } from '@/features/blame/Blame'
@@ -23,24 +24,45 @@ export function App({ href }: { href: string }) {
   )
 }
 
+/** Keeps a crash in one feature from taking the others off the page. */
+class Contained extends Component<{ children: ReactNode }> {
+  override state = { crashed: false }
+  static getDerivedStateFromError = () => ({ crashed: true })
+  override render() {
+    return this.state.crashed ? null : this.props.children
+  }
+}
+
 function Features({ route, settings }: { route: Route; settings: Settings }) {
   switch (route.kind) {
     case 'pr-list':
       return (
         <>
-          <AutoClose repoRef={route.repoRef} prId={null} settings={settings} />
-          <PrList repoRef={route.repoRef} settings={settings} />
+          <Contained>
+            <AutoClose repoRef={route.repoRef} prId={null} settings={settings} />
+          </Contained>
+          <Contained>
+            <PrList repoRef={route.repoRef} settings={settings} />
+          </Contained>
         </>
       )
     case 'pr':
       return (
         <>
-          <AutoClose repoRef={route.repoRef} prId={route.prId} settings={settings} />
-          <PrPage key={route.prId} route={route} settings={settings} />
+          <Contained key={`close-${route.prId}`}>
+            <AutoClose repoRef={route.repoRef} prId={route.prId} settings={settings} />
+          </Contained>
+          <Contained key={`page-${route.prId}`}>
+            <PrPage route={route} settings={settings} />
+          </Contained>
           {route.tab === 'files' && (
             <>
-              <PrFiles key={`files-${route.prId}`} route={route} settings={settings} />
-              <Blame key={`blame-${route.prId}`} route={route} />
+              <Contained key={`files-${route.prId}`}>
+                <PrFiles route={route} settings={settings} />
+              </Contained>
+              <Contained key={`blame-${route.prId}`}>
+                <Blame route={route} />
+              </Contained>
             </>
           )}
         </>

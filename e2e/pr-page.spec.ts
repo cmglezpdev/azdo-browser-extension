@@ -1,5 +1,5 @@
 import type { BrowserContext, Page } from '@playwright/test'
-import { expect, LIVE, mockJson, rawThread, signInAs, test, type Captured } from './harness'
+import { expect, LIVE, mockJson, rawThread, saveSettings, signInAs, test, type Captured } from './harness'
 
 const PR = `${LIVE.repo}/pullrequest/${LIVE.prId}`
 const THREADS = /pullRequests\/6\/threads\?/
@@ -16,11 +16,6 @@ async function mockPrWrites(context: BrowserContext, answer: { status: number; j
     await route.fulfill(answer)
   })
   return writes
-}
-
-async function saveSettings(context: BrowserContext, settings: Record<string, unknown>) {
-  const worker = context.serviceWorkers()[0] ?? (await context.waitForEvent('serviceworker'))
-  await worker.evaluate((value) => (globalThis as any).chrome.storage.sync.set({ settings: value }), settings)
 }
 
 const changeButton = (page: Page) => page.getByRole('button', { name: 'Change target branch' })
@@ -276,7 +271,7 @@ test('a PR that stands alone has no stack bar', async ({ context, page }) => {
 })
 
 test('works after a click in the PR list, and offers each comment prompt when there are several', async ({ context, page }) => {
-  const preset = (id: string, label: string) => ({ id, label, kind: 'one-comment', template: `${label}: {{sourceBranch}}\n{{comment}}` })
+  const preset = (id: string, label: string) => ({ id, label, kind: 'one-comment' as const, template: `${label}: {{sourceBranch}}\n{{comment}}` })
   await saveSettings(context, { prompts: [preset('a', 'Fix it'), preset('b', 'Explain it')] })
   await page.goto(`${LIVE.repo}/pullrequests?_a=active`)
   let loads = 0

@@ -1,26 +1,47 @@
+import { fibers } from './fibers'
 import { closeFile, showFile } from './fileView'
-import { ATTR, CODE_EDITOR, DELETED_BLOCK, DIFF_CARD, TREE_ROW, type Requests } from './protocol'
+import { ATTR, CODE_EDITOR, DELETED_BLOCK, DIFF_CARD, TREE, TREE_ROW, type Requests } from './protocol'
 
 /* Runs in the page's world. Keep it small: everything that can live in the content script should. */
 
-interface Fiber {
-  return: Fiber | null
-  stateNode: unknown
-  memoizedProps: Record<string, unknown> | null
-}
-
-function* fibers(element: Element): Generator<Fiber> {
-  const key = Object.keys(element).find((name) => name.startsWith('__reactFiber$'))
-  let fiber = key ? ((element as unknown as Record<string, Fiber>)[key] ?? null) : null
-  for (let depth = 0; fiber && depth < 30; depth++, fiber = fiber.return) yield fiber
-}
-
 function describeTreeRow(row: Element) {
   for (const { memoizedProps } of fibers(row)) {
-    const data = memoizedProps?.data as { path?: string; isFolder?: boolean } | undefined
+    const data = memoizedProps?.data as { path?: string; isFolder?: boolean; thread?: unknown } | undefined
     if (typeof data?.path !== 'string') continue
     setAttribute(row, ATTR.path, data.path)
     setAttribute(row, ATTR.isFolder, String(Boolean(data.isFolder)))
+    setAttribute(row, ATTR.isComment, String(Boolean(data.thread)))
+    return
+  }
+}
+
+interface Changes {
+  changesByPath: Record<string, { path: string; isFolder: boolean }>
+}
+
+const listed = new WeakMap<Element, Changes>()
+
+function describeTree(tree: Element) {
+  for (const { stateNode } of fibers(tree)) {
+    const changes = (stateNode as { props?: { changes?: Partial<Changes> } } | null)?.props?.changes
+    if (!changes?.changesByPath) continue
+    if (listed.get(tree) === changes) return
+    listed.set(tree, changes as Changes)
+    const files = Object.values(changes.changesByPath).filter((change) => !change.isFolder)
+    return setAttribute(tree, ATTR.files, JSON.stringify(files.map((file) => file.path)))
+  }
+}
+
+interface ListComponent {
+  state: { virtualize?: boolean; rowCount: number }
+  setState(change: { virtualize: boolean; firstMaterialized: number; lastMaterialized: number }): void
+}
+
+function drawAllRows(tree: HTMLElement) {
+  for (const { stateNode } of fibers(tree)) {
+    const list = stateNode as ListComponent | null
+    if (typeof list?.state?.virtualize !== 'boolean') continue
+    if (list.state.virtualize) list.setState({ virtualize: false, firstMaterialized: 0, lastMaterialized: list.state.rowCount - 1 })
     return
   }
 }
@@ -63,7 +84,7 @@ function findEditor(element: Element): Editor | null {
 
 interface Version {
   path: string
-  commit: string
+  commit: string | undefined
 }
 
 function parseVersion(uri: string | undefined): Version | null {
@@ -125,8 +146,7 @@ function describeDiffCard(element: Element) {
     const change = memoizedProps?.change as { path?: string; sourcePath?: string; commitId?: string } | undefined
     if (!change?.path) continue
     const base = /^GC([0-9a-f]{40})$/.exec(String(memoizedProps!.compareVersion))?.[1]
-    const right = change.commitId ? { path: change.path, commit: change.commitId } : null
-    describeVersions(element, right, base ? { path: change.sourcePath || change.path, commit: base } : null)
+    describeVersions(element, { path: change.path, commit: change.commitId || undefined }, base ? { path: change.sourcePath || change.path, commit: base } : null)
     return
   }
 }
@@ -137,6 +157,7 @@ function setAttribute(element: Element, name: string, value: string | undefined)
 }
 
 function describePage() {
+  document.querySelectorAll(TREE).forEach(describeTree)
   document.querySelectorAll(TREE_ROW).forEach(describeTreeRow)
   document.querySelectorAll(CODE_EDITOR).forEach(describeEditor)
   document.querySelectorAll(DIFF_CARD).forEach(describeDiffCard)
@@ -162,6 +183,7 @@ function markLines(target: HTMLElement, { className, lines }: Requests['azx:mark
 
 export function startPageBridge() {
   on('azx:mark-lines', markLines)
+  on('azx:draw-all-rows', drawAllRows)
   on('azx:show-file', showFile)
   on('azx:close-file', closeFile)
   let scheduled = false
