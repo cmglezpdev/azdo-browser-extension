@@ -1,51 +1,84 @@
 # Refined AzDO
 
-A browser extension that improves the Azure DevOps pull request pages. It works in Brave, Chrome and Edge, on `dev.azure.com` and `*.visualstudio.com`.
+A browser extension that improves the Azure DevOps pull request pages, in the spirit of Refined GitHub. It works on `dev.azure.com` and `*.visualstudio.com`, in Brave, Chrome, Edge and other Chromium browsers.
+
+It is not affiliated with Microsoft.
+
+## Features
+
+### Pull request list
+
+| Feature | Description |
+| --- | --- |
+| **Open comments by author** | Each row shows who wrote the open comments and how many each person has. Your own comments count as notes, so you can tell a reminder from a review. |
+| **Comment preview** | Hover the count to read the open comments, grouped by author. Each one shows its file, line and age, and links to its thread. |
+| **Stacked pull requests** | `after !123` means the pull request builds on !123. Hover it to see how many commits the branch is behind. |
+
+### Pull request page
+
+| Feature | Description |
+| --- | --- |
+| **Active comments first** | Opens the discussion on **Active comments**. It stays on **Show everything** when there are none. |
+| **Copy the target branch** | Adds a copy button next to the target branch in the header. |
+| **Change the target branch** | Search for a branch and confirm, without leaving the header. |
+| **Close bot summaries** | Closes a review bot's "has reviewed your changes" and summary comments, with an undo. It never closes a finding, and never closes again what you reopened. By default it acts only on pull requests you created. |
+| **Merge order** | Shows the open pull requests tied to this one, in the order to merge them. It says how each one is tied to yours and how many commits you are behind. |
+| **Prompt for a failing build** | **Copy prompt** copies the errors of the failing build, ready to paste into a coding agent. |
+| **Prompt for the comments** | Copies every active comment from other people with its file, line, replies and link. Each open comment also has its own copy button. |
+
+### Files tab
+
+| Feature | Description |
+| --- | --- |
+| **Browse the whole repository** | Switch the tree from **Changes** to **Repository** to see every file. Files that the pull request did not change open in a viewer. |
+| **Search all files** | Find any file in the repository by part of its name or path. |
+| **Hide tests** | Hides test files from the tree. The patterns are yours to edit. |
+| **Changes from other pull requests** | When another open pull request is merged into yours, its files carry its number and its lines are marked. |
+| **Only my changes** | Hides the files that came from those other pull requests. |
+| **Blame on click** | Click a line to see who last changed it, when, and in which pull request. Orange means over a year ago. Blame follows moved files. |
 
 ## Install
 
+You need [Node.js](https://nodejs.org) and [pnpm](https://pnpm.io). The extension is not in the Chrome Web Store.
+
 ```sh
+git clone https://github.com/cmglezpdev/azdo-browser-extension.git
+cd azdo-browser-extension
 pnpm install
 pnpm build
 ```
 
-1. Open `brave://extensions` and turn on **Developer mode**.
+1. Open `brave://extensions`, `chrome://extensions` or `edge://extensions`, and turn on **Developer mode**.
 2. Click **Load unpacked** and choose `.output/chrome-mv3`. In the macOS file dialog, press `Cmd+Shift+.` to see hidden folders.
 3. Click the extension's icon to open its settings.
 
 After a new build, click the reload arrow on the extension's card, then reload the Azure DevOps tab.
 
-## What it does
-
-**Pull request list**
-
-- Shows who wrote the open comments and how many each has. Your own comments count as notes.
-- Hover the count to read the comments. Each one links to its thread.
-- `after !123` means the PR builds on !123. Hover it to see whether the branch is behind.
-
-**Pull request page**
-
-- Opens the discussion on **Active comments**. It stays on **Show everything** when there are none.
-- Copies or changes the target branch from the header.
-- Closes a review bot's "has reviewed your changes" and PR summary comments, with an undo. It never closes a finding, and never closes again what you reopened.
-- Shows the order in which to merge a stack of PRs, and how each one is tied to yours.
-- **Copy prompt** gives a prompt with the failing build's errors or all open comments. Each comment has its own copy button too.
-
-**Files tab**
-
-- **Repository** shows every file, with a fuzzy search. Files that the PR did not change open in a viewer.
-- Hides test files.
-- Names the files and marks the lines that came from another open PR merged into yours, and can hide those files.
-- Click a line to see who last changed it, when, and in which PR. Orange means over a year ago. Blame follows moved files.
-
 ## Settings
 
-Names of the review bots, which PRs to close their comments on, the default comment filter, the test file patterns, and the prompts.
+| Setting | Description | Default |
+| --- | --- | --- |
+| **Bot names** | Display names of your review bots, one per line. | `Cursor` |
+| **Close bot summary comments** | Only on your pull requests, on every one you open, or off. | Only on yours |
+| **Show active comments first** | Opens the discussion on the active comments. | On |
+| **Test files** | Patterns that **Hide tests** uses. | Common .NET and JavaScript names |
+| **Prompts** | Edit, add or remove the prompts that the copy buttons fill in. | One of each kind |
 
 ## Privacy
 
-The extension talks only to Azure DevOps, with the session of your browser. It has no server and no tracking.
+The extension talks only to Azure DevOps, with the session of your browser. It has no server and no tracking. Your settings are in the browser's own sync storage.
+
+## Status
+
+This is an early version. The browser tests run against live public Azure DevOps projects with nobody signed in. Actions that need an account, such as closing a comment or changing the target branch, are tested with simulated responses.
 
 ## Development
 
-See [AGENTS.md](AGENTS.md).
+| Command | What it does |
+| --- | --- |
+| `pnpm dev` | Starts a browser with the extension and reloads it on change. |
+| `pnpm typecheck` | Checks the types. |
+| `pnpm test` | Runs the unit tests. |
+| `pnpm e2e` | Builds the extension and runs the browser tests. |
+
+See [AGENTS.md](AGENTS.md) for the layout and the rules of the code.
