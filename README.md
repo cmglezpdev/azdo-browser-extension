@@ -25,6 +25,7 @@ It is not affiliated with Microsoft.
 | **Merge order** | Shows the open pull requests tied to this one, in the order to merge them. It says how each one is tied to yours and how many commits you are behind. |
 | **Prompt for a failing build** | **Copy prompt** copies the errors of the failing build, ready to paste into a coding agent. |
 | **Prompt for the comments** | Copies every active comment from other people with its file, line, replies and link. Each open comment also has its own copy button. |
+| **Prompt for the conflicts** | Copies the files in conflict and what each branch did to them. |
 
 ### Files tab
 

@@ -1,6 +1,6 @@
 import { expect, test } from 'vitest'
-import type { Person, PullRequest, Thread } from './model'
-import { cleanComment, describeFailures, describeThread, describeThreads, fillTemplate, pullRequestValues, threadsToResolve } from './prompts'
+import type { Conflict, Person, PullRequest, Thread } from './model'
+import { cleanComment, describeConflicts, describeFailures, describeThread, describeThreads, fillTemplate, pullRequestValues, threadsToResolve } from './prompts'
 
 const person = (name: string): Person => ({ id: name, name, avatarUrl: null })
 
@@ -70,6 +70,17 @@ test('asks to resolve open findings and human comments, not summaries, own notes
     thread(5, 'Ana', 'Done already', { status: 'fixed' }),
   ]
   expect(threadsToResolve(threads, 'Me', ['Cursor']).map(({ id }) => id)).toEqual([1, 2])
+})
+
+test('says what each branch did to a file in conflict', () => {
+  const conflicts: Conflict[] = [
+    { path: '/app.js', changes: { source: 'edited', target: 'deleted' } },
+    { path: '/lib', changes: { source: 'a directory', target: 'a file' } },
+    { path: '/odd.js', changes: null },
+  ]
+  expect(describeConflicts(conflicts, 'feature/x', 'main')).toBe(
+    '- /app.js: edited on feature/x, deleted on main\n- /lib: a directory on feature/x, a file on main\n- /odd.js: in conflict between feature/x and main',
+  )
 })
 
 test('describes each failed build, and says so when it left no message', () => {

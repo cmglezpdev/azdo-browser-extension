@@ -3,18 +3,30 @@ import { useRef, useState } from 'react'
 import { Slot, useAnchors } from '@/app/dom'
 import { prUrl } from '@/app/route'
 import type { Settings } from '@/app/settings'
-import { AzdoError, getFailedChecks } from '@/azdo/client'
+import { AzdoError, getConflicts, getFailedChecks } from '@/azdo/client'
 import { useMe, useThreads } from '@/azdo/queries'
-import type { PullRequest } from '@/domain/model'
-import { describeFailures, describeThreads, fillTemplate, pullRequestValues, threadsToResolve, type PromptPreset } from '@/domain/prompts'
+import { branchName, type PullRequest } from '@/domain/model'
+import {
+  describeConflicts,
+  describeFailures,
+  describeThreads,
+  fillTemplate,
+  pullRequestValues,
+  threadsToResolve,
+  type PromptKind,
+  type PromptPreset,
+} from '@/domain/prompts'
 import { CopiedTip, useCopy } from './buttons'
 import { Popover } from './Floating'
 import { Menu } from './Menu'
 import { threadUrl } from './threadUrl'
 
-const isForWholePr = (preset: PromptPreset) => preset.kind === 'failing-build' || preset.kind === 'all-comments'
+type WholePrKind = Exclude<PromptKind, 'one-comment'>
+type WholePrPreset = PromptPreset & { kind: WholePrKind }
 
-/** "Copy prompt" in the header: prompts about the failing build and about all open comments. */
+const isForWholePr = (preset: PromptPreset): preset is WholePrPreset => preset.kind !== 'one-comment'
+
+/** "Copy prompt" in the header: prompts about the failing build, all open comments and the merge conflicts. */
 export function PromptMenu({ pr, settings }: { pr: PullRequest; settings: Settings }) {
   const [titleRow] = useAnchors('.repos-pr-header .repos-pr-title-row')
   const ref = useRef<HTMLDivElement>(null)
@@ -60,14 +72,15 @@ export function PromptMenu({ pr, settings }: { pr: PullRequest; settings: Settin
 interface EntriesProps {
   pr: PullRequest
   bots: string[]
-  presets: PromptPreset[]
+  presets: WholePrPreset[]
   onPick: (prompt: string) => void
 }
 
-type Subject = { text: string } | { missing: string }
+/** The values that only this kind of prompt has, or why there are none. */
+type Subject = { values: Record<string, string> } | { missing: string }
 
 function Entries({ pr, bots, presets, onPick }: EntriesProps) {
-  const needs = (kind: PromptPreset['kind']) => presets.some((preset) => preset.kind === kind)
+  const needs = (kind: WholePrKind) => presets.some((preset) => preset.kind === kind)
   const me = useMe(pr.repoRef.orgUrl)
   const threads = useThreads(pr.repoRef, pr.id)
   const failures = useQuery({
@@ -75,31 +88,42 @@ function Entries({ pr, bots, presets, onPick }: EntriesProps) {
     queryFn: () => getFailedChecks(pr),
     enabled: needs('failing-build'),
   })
+  const conflicts = useQuery({
+    queryKey: ['conflicts', pr.repoRef, pr.id],
+    queryFn: () => getConflicts(pr),
+    enabled: needs('conflicts'),
+  })
 
   const failingBuild = (): Subject => {
     if (failures.error) return { missing: failures.error instanceof AzdoError && failures.error.status === 401 ? 'Sign in to see the builds' : failures.error.message }
     if (!failures.data) return { missing: 'Checking the builds…' }
-    return failures.data.length > 0 ? { text: describeFailures(failures.data) } : { missing: 'No failing build' }
+    return failures.data.length > 0 ? { values: { failures: describeFailures(failures.data) } } : { missing: 'No failing build' }
   }
   const allComments = (): Subject => {
     if (threads.error) return { missing: threads.error.message }
     if (!threads.data || me.isPending) return { missing: 'Reading the comments…' }
     const open = threadsToResolve(threads.data, me.data?.id ?? null, bots)
-    return open.length > 0 ? { text: describeThreads(open, (thread) => threadUrl(pr, thread)) } : { missing: 'No active comments' }
+    return open.length > 0 ? { values: { comments: describeThreads(open, (thread) => threadUrl(pr, thread)) } } : { missing: 'No active comments' }
   }
-  const subjects = { 'failing-build': failingBuild(), 'all-comments': allComments() }
+  const mergeConflicts = (): Subject => {
+    if (conflicts.error) return { missing: conflicts.error.message }
+    if (!conflicts.data) return { missing: 'Checking for conflicts…' }
+    return conflicts.data.length > 0
+      ? { values: { conflicts: describeConflicts(conflicts.data, branchName(pr.sourceRef), branchName(pr.targetRef)) } }
+      : { missing: 'No conflicts' }
+  }
+  const subjects: Record<WholePrKind, Subject> = { 'failing-build': failingBuild(), 'all-comments': allComments(), conflicts: mergeConflicts() }
 
   return (
     <Menu
       label="Copy prompt"
       entries={presets.map((preset) => {
-        const subject = subjects[preset.kind as keyof typeof subjects]
-        const values = { ...pullRequestValues(pr, prUrl(pr.repoRef, pr.id)) }
+        const subject = subjects[preset.kind]
         return {
           id: preset.id,
           label: preset.label,
           disabled: 'missing' in subject ? subject.missing : undefined,
-          run: () => 'text' in subject && onPick(fillTemplate(preset.template, { ...values, failures: subject.text, comments: subject.text })),
+          run: () => 'values' in subject && onPick(fillTemplate(preset.template, { ...pullRequestValues(pr, prUrl(pr.repoRef, pr.id)), ...subject.values })),
         }
       })}
     />

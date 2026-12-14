@@ -1,4 +1,4 @@
-import type { Comment, Commit, FileMap, Person, PullRequest, RepoRef, Thread, ThreadStatus } from '@/domain/model'
+import type { Change, Comment, Commit, Conflict, FileMap, Person, PullRequest, RepoRef, Thread, ThreadStatus } from '@/domain/model'
 import type { PrCommits } from '@/domain/stack'
 import type { Revision } from '@/domain/blame'
 
@@ -160,6 +160,27 @@ export async function getThreads(repoRef: RepoRef, prId: number): Promise<Thread
 
 export const setThreadStatus = (repoRef: RepoRef, prId: number, threadId: number, status: ThreadStatus) =>
   request(`${repoApi(repoRef)}/pullRequests/${prId}/threads/${threadId}?${API}`, { method: 'PATCH', body: { status } })
+
+const CHANGES: Record<string, Change> = {
+  add: 'added',
+  edit: 'edited',
+  delete: 'deleted',
+  rename: 'renamed',
+  file: 'a file',
+  directory: 'a directory',
+}
+
+/** `editDelete` is edited on the source and deleted on the target. `rename1to2` and `rename2to1` are renames on both. */
+function toChanges(conflictType: string): Conflict['changes'] {
+  const [source, target] = conflictType.replace(/[12]to[12]$/, 'Rename').split(/(?=[A-Z])/).map((word) => CHANGES[word.toLowerCase()])
+  return source && target ? { source, target } : null
+}
+
+export async function getConflicts({ repoRef, id }: PullRequest): Promise<Conflict[]> {
+  const url = `${repoApi(repoRef)}/pullRequests/${id}/conflicts?excludeResolved=true&$top=500&api-version=7.1-preview.1`
+  const { value } = await request<{ value: { conflictType: string; conflictPath: string }[] }>(url)
+  return value.map(({ conflictType, conflictPath }) => ({ path: conflictPath, changes: toChanges(conflictType) }))
+}
 
 export async function findBranches(repoRef: RepoRef, text: string): Promise<string[]> {
   const url = `${repoApi(repoRef)}/refs?${query({ filter: 'heads/', filterContains: text, $top: 50 })}`

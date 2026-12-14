@@ -1,7 +1,7 @@
-import { branchName, type PullRequest, type Thread } from './model'
+import { branchName, type Conflict, type PullRequest, type Thread } from './model'
 import { isOpen, isReviewBotSummary } from './threads'
 
-export type PromptKind = 'failing-build' | 'all-comments' | 'one-comment'
+export type PromptKind = 'failing-build' | 'all-comments' | 'conflicts' | 'one-comment'
 
 /** `template` holds `{{name}}` placeholders. `PROMPT_VARIABLES` lists the ones each kind can use. */
 export interface PromptPreset {
@@ -14,6 +14,7 @@ export interface PromptPreset {
 export const PROMPT_VARIABLES: Record<PromptKind, string[]> = {
   'failing-build': ['prUrl', 'title', 'sourceBranch', 'targetBranch', 'failures'],
   'all-comments': ['prUrl', 'title', 'sourceBranch', 'targetBranch', 'comments'],
+  conflicts: ['prUrl', 'title', 'sourceBranch', 'targetBranch', 'conflicts'],
   'one-comment': ['prUrl', 'title', 'sourceBranch', 'targetBranch', 'comment'],
 }
 
@@ -47,6 +48,21 @@ Comments:
 {{comments}}
 
 Judge each comment on its merits against the current code. If it is right, fix it. If it is wrong, say why and leave the code alone. Finish with one line per comment: what you changed, or why you did not.`,
+  },
+  {
+    id: 'resolve-conflicts',
+    label: 'Resolve the merge conflicts',
+    kind: 'conflicts',
+    template: `This pull request has merge conflicts. Resolve them on the source branch.
+
+Pull request: {{title}}
+{{prUrl}}
+Branch: {{sourceBranch}} into {{targetBranch}}
+
+Conflicts:
+{{conflicts}}
+
+Merge the latest {{targetBranch}} into {{sourceBranch}}. For each file, read the commits of both branches that touched it, so you know what each side wanted. Write a result that keeps the intent of both. Do not just pick one side. Leave no conflict markers. Then run the build and the tests and show that they pass. Finish with one line per file: what each side wanted, and how you kept it.`,
   },
   {
     id: 'resolve-comment',
@@ -112,6 +128,12 @@ export function describeThread(thread: Thread, url: string): string {
 
 export const describeThreads = (threads: Thread[], urlOf: (thread: Thread) => string) =>
   threads.map((thread, index) => `### Comment ${index + 1}\n${describeThread(thread, urlOf(thread))}`).join('\n\n')
+
+/** `source` and `target` are the branch names. */
+export const describeConflicts = (conflicts: Conflict[], source: string, target: string) =>
+  conflicts
+    .map(({ path, changes }) => `- ${path}: ${changes ? `${changes.source} on ${source}, ${changes.target} on ${target}` : `in conflict between ${source} and ${target}`}`)
+    .join('\n')
 
 export const describeFailures = (failures: { name: string; url: string; details: string[] }[]) =>
   failures

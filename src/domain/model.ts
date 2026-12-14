@@ -40,6 +40,14 @@ export interface PullRequest {
   targetCommit: string
 }
 
+export type Change = 'added' | 'edited' | 'deleted' | 'renamed' | 'a file' | 'a directory'
+
+export interface Conflict {
+  path: string
+  /** What each branch made of the file. Null when Azure DevOps does not say it in those terms. */
+  changes: { source: Change; target: Change } | null
+}
+
 export interface Commit {
   id: string
   author: string
