@@ -1,0 +1,32 @@
+/* Colors come from the Azure DevOps theme variables, so light, dark and custom themes all work. */
+.azx { font: inherit; color: inherit; }
+
+.azx-root { position: static; }
+
+.azx-popover {
+  position: absolute;
+  z-index: 1000;
+  padding: 12px;
+  border-radius: 4px;
+  background: var(--callout-background-color, Canvas);
+  color: var(--text-primary-color, CanvasText);
+  box-shadow: 0 3.2px 7.2px 0 var(--callout-shadow-color, rgba(0, 0, 0, 0.13)), 0 0.6px 1.8px 0 var(--callout-shadow-secondary-color, rgba(0, 0, 0, 0.11));
+  font-size: 14px;
+  font-weight: 400;
+}
+
+.azx-toasts { position: fixed; right: 24px; bottom: 24px; z-index: 1100; display: flex; flex-direction: column; gap: 8px; }
+
+.azx-toast {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  padding: 12px 16px;
+  border-radius: 4px;
+  background: var(--callout-background-color, Canvas);
+  color: var(--text-primary-color, CanvasText);
+  box-shadow: 0 6.4px 14.4px 0 var(--callout-shadow-color, rgba(0, 0, 0, 0.13));
+  font-size: 14px;
+}
+
+.azx-toast button { border: 0; background: none; padding: 0; color: var(--communication-foreground, LinkText); font: inherit; font-weight: 600; cursor: pointer; }

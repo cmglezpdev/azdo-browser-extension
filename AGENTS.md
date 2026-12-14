@@ -1,0 +1,31 @@
+# Refined AzDO
+
+A Chromium extension that improves the Azure DevOps pull request pages. WXT, React 19, TypeScript.
+
+## Commands
+
+- `pnpm dev` starts a browser with the extension and reloads it on change.
+- `pnpm typecheck`, `pnpm test` (unit), `pnpm e2e` (builds, then runs against live public Azure DevOps pages).
+- Set `AZX_OUT_DIR` to build and test in another folder, for example when two checkouts run at once.
+
+## Layout
+
+| Path | Holds |
+| --- | --- |
+| `src/domain/` | Pure logic with unit tests. No DOM, no fetch, no React. |
+| `src/azdo/client.ts` | Every Azure DevOps call. Parses raw JSON into domain types here and nowhere else. |
+| `src/azdo/queries.ts` | React Query hooks. The only cache. Two features that need the same data use the same hook. |
+| `src/app/` | Routing, settings, toasts, and `dom.tsx` with `useAnchors` and `Slot`. |
+| `src/bridge/` | The script in the page's own world, and the attributes and events it shares with the rest. |
+| `src/features/<name>/` | One folder per feature, with its own CSS file. |
+| `e2e/` | `harness.ts` loads the built extension and mocks signed-in calls. One spec per feature. |
+
+## Rules
+
+- Find page elements with `useAnchors(selector)` and render into the page with `<Slot>`. Azure DevOps re-renders at any time, and `Slot` puts itself back.
+- Prefer stable hooks for selectors, in this order: our `data-azx-*` attributes, `repos-*` classes, `__bolt-*` ids, roles. Never match on visible text that can be translated or change.
+- If a selector matches nothing, the feature shows nothing. It never breaks the page.
+- Take colors from the Azure DevOps CSS variables, so light and dark themes both work. Reuse its `bolt-button` classes for buttons. Prefix our own classes with `azx-`.
+- A write to Azure DevOps reads the current state first, sends only the difference, and is safe to run twice.
+- Automatic writes say what they did in a toast with an undo.
+- Comments explain why, only where the code cannot.

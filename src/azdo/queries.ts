@@ -1,0 +1,126 @@
+import { QueryClient, useQueries, useQuery } from '@tanstack/react-query'
+import type { PullRequest, RepoRef } from '@/domain/model'
+import { classifyFiles, type FileOwner } from '@/domain/ownership'
+import { buildStack, type Dependency, type PrCommits, type Stack } from '@/domain/stack'
+import * as azdo from './client'
+
+const SECOND = 1000
+const FOREVER = { staleTime: Infinity, gcTime: 10 * 60 * SECOND }
+
+export const queryClient = new QueryClient({
+  defaultOptions: {
+    queries: {
+      staleTime: 30 * SECOND,
+      retry: (failures, error) => failures < 2 && !(error instanceof azdo.AzdoError && error.status < 500),
+    },
+  },
+})
+
+export const keys = {
+  me: (orgUrl: string) => ['me', orgUrl] as const,
+  pr: (repoRef: RepoRef, prId: number) => ['pr', repoRef, prId] as const,
+  activePrs: (repoRef: RepoRef) => ['active-prs', repoRef] as const,
+  threads: (repoRef: RepoRef, prId: number) => ['threads', repoRef, prId] as const,
+}
+
+/** `data` is null when nobody is signed in and undefined while it loads. */
+export const useMe = (orgUrl: string) => useQuery({ queryKey: keys.me(orgUrl), queryFn: () => azdo.getMe(orgUrl), ...FOREVER })
+
+export const usePullRequest = (repoRef: RepoRef, prId: number) =>
+  useQuery({ queryKey: keys.pr(repoRef, prId), queryFn: () => azdo.getPullRequest(repoRef, prId) })
+
+export const useThreads = (repoRef: RepoRef, prId: number) =>
+  useQuery({ queryKey: keys.threads(repoRef, prId), queryFn: () => azdo.getThreads(repoRef, prId) })
+
+export const useActivePullRequests = (repoRef: RepoRef, enabled = true) =>
+  useQuery({ queryKey: keys.activePrs(repoRef), queryFn: () => azdo.getActivePullRequests(repoRef), staleTime: 60 * SECOND, enabled })
+
+export interface RepoStack {
+  stack: Stack
+  prs: ReadonlyMap<number, PullRequest>
+  commits: ReadonlyMap<number, PrCommits>
+}
+
+/** How the repo's active PRs depend on each other. Undefined until every PR's commits are read. */
+export function useStack(repoRef: RepoRef, enabled = true): RepoStack | undefined {
+  const { data: prs } = useActivePullRequests(repoRef, enabled)
+  const readable = (prs ?? []).filter((pr) => pr.sourceCommit && pr.targetCommit)
+  return useQueries({
+    queries: readable.map((pr) => ({
+      queryKey: ['pr-commits', pr.repoId, pr.id, pr.sourceCommit, pr.targetCommit],
+      queryFn: () => azdo.getPrCommits(pr),
+      ...FOREVER,
+    })),
+    combine: (results) => {
+      if (!prs || results.some((result) => result.isPending)) return undefined
+      const commits = results.flatMap((result) => (result.data ? [result.data] : []))
+      return {
+        stack: buildStack(commits),
+        prs: new Map(prs.map((pr) => [pr.id, pr])),
+        commits: new Map(commits.map((entry) => [entry.id, entry])),
+      }
+    },
+  })
+}
+
+export interface Ownership {
+  /** The open PRs whose commits are inside this one. */
+  dependencies: Dependency[]
+  files: ReadonlyMap<string, FileOwner>
+  /** The other PR that a commit came from, or null when it is this PR's own or already on the target. */
+  otherPrOf: (commit: string) => number | null
+}
+
+/** Which of this PR's changes belong to other open PRs merged into it. Undefined while it loads. */
+export function useOwnership(pr: PullRequest | undefined): Ownership | undefined {
+  const repoRef = pr?.repoRef ?? { orgUrl: '', project: '', repo: '' }
+  const repoStack = useStack(repoRef, Boolean(pr))
+  const dependencies = (pr && repoStack?.stack.dependencies.get(pr.id)?.filter((dependency) => dependency.via === 'contains')) ?? []
+  const diff = useDiff(repoRef, pr?.targetCommit, dependencies.length > 0 ? pr?.sourceCommit : undefined)
+  return useQuery({
+    queryKey: ['ownership', repoRef, pr?.id, pr?.sourceCommit, pr?.targetCommit, dependencies.map((d) => [d.prId, d.commits[0]])],
+    queryFn: async (): Promise<Ownership> => {
+      const { stack, commits } = repoStack!
+      const otherPrOf = (commit: string) => {
+        const owner = stack.ownerOf.get(commit)
+        return owner === undefined || owner === pr!.id ? null : owner
+      }
+      if (dependencies.length === 0) return { dependencies, files: new Map(), otherPrOf }
+      const mine = commits.get(pr!.id)!
+      const theirs = await Promise.all(
+        dependencies.map(async ({ prId, commits: shared }) => {
+          const merged = commits.get(prId)!.firstParent.find((commit) => mine.commits.has(commit)) ?? shared[0]!
+          return { prId, files: (await azdo.getDiff(repoRef, pr!.targetCommit, merged)).files }
+        }),
+      )
+      const files = classifyFiles(diff.data!.files, theirs)
+      // A file can differ from the other PR's copy only because the target moved on. Its commits settle it.
+      await Promise.all(
+        [...files].map(async ([path, owner]) => {
+          if (owner.kind !== 'mixed') return
+          const touching = await azdo.getCommitsTouching(pr!, path)
+          if (touching.length > 0 && touching.every((commit) => otherPrOf(commit.id) !== null)) files.set(path, { ...owner, kind: 'theirs' })
+        }),
+      )
+      return { dependencies, files, otherPrOf }
+    },
+    enabled: Boolean(pr && repoStack?.commits.has(pr.id) && (dependencies.length === 0 || diff.data)),
+    ...FOREVER,
+  }).data
+}
+
+export const useDiff = (repoRef: RepoRef, base: string | undefined, head: string | undefined) =>
+  useQuery({
+    queryKey: ['diff', repoRef, base, head],
+    queryFn: () => azdo.getDiff(repoRef, base!, head!),
+    enabled: Boolean(base && head),
+    ...FOREVER,
+  })
+
+export const useRepoFiles = (repoRef: RepoRef, commit: string | undefined, enabled: boolean) =>
+  useQuery({
+    queryKey: ['repo-files', repoRef, commit],
+    queryFn: () => azdo.getRepoFiles(repoRef, commit!),
+    enabled: enabled && Boolean(commit),
+    ...FOREVER,
+  })

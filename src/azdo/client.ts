@@ -1,0 +1,324 @@
+import type { Comment, Commit, FileMap, Person, PullRequest, RepoRef, Thread, ThreadStatus } from '@/domain/model'
+import type { PrCommits } from '@/domain/stack'
+import type { Revision } from '@/domain/blame'
+
+export class AzdoError extends Error {
+  constructor(
+    readonly status: number,
+    message: string,
+  ) {
+    super(message)
+  }
+}
+
+const MAX_PARALLEL = 6
+let running = 0
+const queue: (() => void)[] = []
+
+async function limited<T>(work: () => Promise<T>): Promise<T> {
+  if (running >= MAX_PARALLEL) await new Promise<void>((resolve) => queue.push(resolve))
+  running++
+  try {
+    return await work()
+  } finally {
+    running--
+    queue.shift()?.()
+  }
+}
+
+async function request<T>(url: string, init: { method?: string; body?: unknown; accept?: string } = {}): Promise<T> {
+  return limited(async () => {
+    const response = await fetch(url, {
+      method: init.method ?? 'GET',
+      credentials: 'same-origin',
+      headers: {
+        accept: init.accept ?? 'application/json',
+        'content-type': 'application/json',
+        // Without this, an expired session answers with a sign-in page instead of 401.
+        'x-tfs-fedauthredirect': 'Suppress',
+      },
+      body: init.body === undefined ? undefined : JSON.stringify(init.body),
+    })
+    const text = await response.text()
+    if (!response.ok) throw new AzdoError(response.status, errorMessage(text) ?? `Azure DevOps answered ${response.status}`)
+    if (init.accept === 'text/plain') return text as T
+    try {
+      return JSON.parse(text) as T
+    } catch {
+      throw new AzdoError(401, 'Azure DevOps asked for a sign-in')
+    }
+  })
+}
+
+function errorMessage(body: string): string | undefined {
+  try {
+    return (JSON.parse(body) as { message?: string }).message
+  } catch {
+    return undefined
+  }
+}
+
+const API = 'api-version=7.1'
+
+const projectApi = ({ orgUrl, project }: RepoRef) => `${orgUrl}/${encodeURIComponent(project)}/_apis`
+const repoApi = (repoRef: RepoRef) => `${projectApi(repoRef)}/git/repositories/${encodeURIComponent(repoRef.repo)}`
+const query = (values: Record<string, string | number | boolean>) =>
+  Object.entries({ ...values, 'api-version': '7.1' })
+    .map(([key, value]) => `${key}=${encodeURIComponent(value)}`)
+    .join('&')
+
+interface RawIdentity {
+  id: string
+  displayName: string
+  _links?: { avatar?: { href?: string } }
+}
+
+const toPerson = (raw: RawIdentity): Person => ({ id: raw.id, name: raw.displayName, avatarUrl: raw._links?.avatar?.href ?? null })
+
+/** Null when nobody is signed in. */
+export async function getMe(orgUrl: string): Promise<{ id: string; name: string } | null> {
+  const data = await request<{ authenticatedUser: { id: string; providerDisplayName: string; descriptor: string } }>(
+    `${orgUrl}/_apis/connectionData`,
+  )
+  const user = data.authenticatedUser
+  return user.descriptor.startsWith('System:PublicAccess') ? null : { id: user.id, name: user.providerDisplayName }
+}
+
+interface RawPullRequest {
+  pullRequestId: number
+  title: string
+  status: PullRequest['status']
+  createdBy: RawIdentity
+  sourceRefName: string
+  targetRefName: string
+  lastMergeSourceCommit?: { commitId: string }
+  lastMergeTargetCommit?: { commitId: string }
+  repository: { id: string; project: { id: string } }
+}
+
+const toPullRequest = (repoRef: RepoRef, raw: RawPullRequest): PullRequest => ({
+  id: raw.pullRequestId,
+  repoRef,
+  repoId: raw.repository.id,
+  projectId: raw.repository.project.id,
+  title: raw.title,
+  status: raw.status,
+  author: toPerson(raw.createdBy),
+  sourceRef: raw.sourceRefName,
+  targetRef: raw.targetRefName,
+  sourceCommit: raw.lastMergeSourceCommit?.commitId ?? '',
+  targetCommit: raw.lastMergeTargetCommit?.commitId ?? '',
+})
+
+export const getPullRequest = async (repoRef: RepoRef, prId: number) =>
+  toPullRequest(repoRef, await request<RawPullRequest>(`${repoApi(repoRef)}/pullRequests/${prId}?${API}`))
+
+export async function getActivePullRequests(repoRef: RepoRef): Promise<PullRequest[]> {
+  const url = `${repoApi(repoRef)}/pullrequests?${query({ 'searchCriteria.status': 'active', $top: 200 })}`
+  const { value } = await request<{ value: RawPullRequest[] }>(url)
+  return value.map((raw) => toPullRequest(repoRef, raw))
+}
+
+export const setTargetBranch = (repoRef: RepoRef, prId: number, targetRef: string) =>
+  request(`${repoApi(repoRef)}/pullRequests/${prId}?${API}`, { method: 'PATCH', body: { targetRefName: targetRef } })
+
+interface RawThread {
+  id: number
+  status?: string
+  isDeleted?: boolean
+  threadContext?: { filePath?: string; rightFileStart?: { line: number }; leftFileStart?: { line: number } } | null
+  comments: { id: number; author: RawIdentity; content?: string; publishedDate: string; commentType: string; isDeleted?: boolean }[]
+}
+
+const STATUSES: ThreadStatus[] = ['active', 'pending', 'fixed', 'wontFix', 'closed', 'byDesign']
+
+/** Discussion threads only. System entries such as votes and pushes are left out. */
+export async function getThreads(repoRef: RepoRef, prId: number): Promise<Thread[]> {
+  const { value } = await request<{ value: RawThread[] }>(`${repoApi(repoRef)}/pullRequests/${prId}/threads?${API}`)
+  return value.flatMap((raw) => {
+    const [first, ...rest] = raw.comments
+      .filter((comment) => comment.commentType !== 'system' && !comment.isDeleted)
+      .map((comment): Comment => ({
+        id: comment.id,
+        author: toPerson(comment.author),
+        text: comment.content ?? '',
+        date: comment.publishedDate,
+      }))
+    if (raw.isDeleted || !first) return []
+    const path = raw.threadContext?.filePath
+    const line = raw.threadContext?.rightFileStart?.line ?? raw.threadContext?.leftFileStart?.line ?? null
+    return [{ id: raw.id, status: STATUSES.find((s) => s === raw.status) ?? 'unknown', file: path ? { path, line } : null, comments: [first, ...rest] }]
+  })
+}
+
+export const setThreadStatus = (repoRef: RepoRef, prId: number, threadId: number, status: ThreadStatus) =>
+  request(`${repoApi(repoRef)}/pullRequests/${prId}/threads/${threadId}?${API}`, { method: 'PATCH', body: { status } })
+
+export async function findBranches(repoRef: RepoRef, text: string): Promise<string[]> {
+  const url = `${repoApi(repoRef)}/refs?${query({ filter: 'heads/', filterContains: text, $top: 50 })}`
+  return (await request<{ value: { name: string }[] }>(url)).value.map((ref) => ref.name)
+}
+
+interface RawCommit {
+  commitId: string
+  comment: string
+  author: { name: string; date: string }
+}
+
+const toCommit = (raw: RawCommit): Commit => ({ id: raw.commitId, author: raw.author.name, date: raw.author.date, message: raw.comment })
+
+const commitVersion = (name: string, commit: string) => ({
+  [`searchCriteria.${name}.version`]: commit,
+  [`searchCriteria.${name}.versionType`]: 'commit',
+})
+
+/** Commits in `head` that `base` does not have, newest first. */
+async function getCommitsBetween(repoRef: RepoRef, base: string, head: string, extra: Record<string, string> = {}): Promise<Commit[]> {
+  const url = `${repoApi(repoRef)}/commits?${query({
+    ...commitVersion('itemVersion', base),
+    ...commitVersion('compareVersion', head),
+    'searchCriteria.$top': 1000,
+    ...extra,
+  })}`
+  return (await request<{ value: RawCommit[] }>(url)).value.map(toCommit)
+}
+
+export async function getPrCommits(pr: PullRequest): Promise<PrCommits> {
+  const [all, firstParent] = await Promise.all([
+    getCommitsBetween(pr.repoRef, pr.targetCommit, pr.sourceCommit),
+    getCommitsBetween(pr.repoRef, pr.targetCommit, pr.sourceCommit, { 'searchCriteria.historyMode': 'firstParent' }),
+  ])
+  return {
+    id: pr.id,
+    sourceRef: pr.sourceRef,
+    targetRef: pr.targetRef,
+    head: pr.sourceCommit,
+    commits: new Set(all.map((commit) => commit.id)),
+    firstParent: firstParent.map((commit) => commit.id),
+  }
+}
+
+export const getCommitsTouching = (pr: PullRequest, path: string) =>
+  getCommitsBetween(pr.repoRef, pr.targetCommit, pr.sourceCommit, { 'searchCriteria.itemPath': path })
+
+export interface Diff {
+  mergeBase: string
+  /** Changed file path to its new blob id, null when deleted. */
+  files: FileMap
+}
+
+/** What `head` changed since it left `base`, as the PR Files tab shows it. */
+export async function getDiff(repoRef: RepoRef, base: string, head: string): Promise<Diff> {
+  const url = `${repoApi(repoRef)}/diffs/commits?${query({
+    diffCommonCommit: true,
+    $top: 2000,
+    baseVersion: base,
+    baseVersionType: 'commit',
+    targetVersion: head,
+    targetVersionType: 'commit',
+  })}`
+  const raw = await request<{ commonCommit: string; changes: { changeType: string; item: { path: string; objectId: string; isFolder?: boolean } }[] }>(url)
+  const files = raw.changes
+    .filter((change) => !change.item.isFolder)
+    .map((change) => [change.item.path, change.changeType.includes('delete') ? null : change.item.objectId] as const)
+  return { mergeBase: raw.commonCommit, files: new Map(files) }
+}
+
+const itemsAt = (commit: string) => ({ 'versionDescriptor.version': commit, 'versionDescriptor.versionType': 'commit' })
+
+export async function getRepoFiles(repoRef: RepoRef, commit: string): Promise<string[]> {
+  const url = `${repoApi(repoRef)}/items?${query({ recursionLevel: 'Full', ...itemsAt(commit) })}`
+  const { value } = await request<{ value: { path: string; isFolder?: boolean }[] }>(url)
+  return value.filter((item) => !item.isFolder).map((item) => item.path)
+}
+
+export const getFileText = (repoRef: RepoRef, commit: string, path: string) =>
+  request<string>(`${repoApi(repoRef)}/items?${query({ path, ...itemsAt(commit) })}`, { accept: 'text/plain' })
+
+export async function getFileHistory(repoRef: RepoRef, commit: string, path: string, skip: number, top: number): Promise<Commit[]> {
+  const url = `${repoApi(repoRef)}/commits?${query({
+    ...commitVersion('itemVersion', commit),
+    'searchCriteria.itemPath': path,
+    'searchCriteria.$skip': skip,
+    'searchCriteria.$top': top,
+  })}`
+  return (await request<{ value: RawCommit[] }>(url)).value.map(toCommit)
+}
+
+const ANNOTATE = 'ms.vss-code-web.annotate-git-diffs-data-provider'
+const UNCHANGED = 0
+
+interface RawRevision {
+  mObjectId: string
+  diffs: { oObjectId: string | null; diff: { blocks: { changeType: number; oLine: number; mLine: number; mLinesCount: number }[] } }[]
+}
+
+/** The line diffs behind the Blame page. Azure DevOps has no public blame API, so this calls the one its own page uses. */
+export async function getRevisions(pr: PullRequest, path: string, commits: string[]): Promise<Revision[]> {
+  const url = `${pr.repoRef.orgUrl}/_apis/Contribution/HierarchyQuery/project/${pr.projectId}?api-version=7.1-preview.1`
+  const body = {
+    contributionIds: [ANNOTATE],
+    dataProviderContext: { properties: { path, repositoryId: pr.repoId, versions: commits.map((commit) => `GC${commit}`) } },
+  }
+  const { dataProviders } = await request<{ dataProviders: { [ANNOTATE]?: RawRevision[] } }>(url, { method: 'POST', body })
+  return (dataProviders[ANNOTATE] ?? []).map((raw, index) => ({
+    commitId: commits[index]!,
+    blobId: raw.mObjectId,
+    parents: raw.diffs.map(({ oObjectId, diff }) => ({
+      blobId: oObjectId,
+      unchanged: diff.blocks
+        .filter((block) => block.changeType === UNCHANGED)
+        .map((block) => ({ parentLine: block.oLine, line: block.mLine, count: block.mLinesCount })),
+    })),
+  }))
+}
+
+export interface CheckFailure {
+  name: string
+  url: string
+  /** Error lines, or the end of the failed step's log when the step reported none. */
+  details: string[]
+}
+
+interface PolicyEvaluation {
+  status: string
+  configuration: { isEnabled: boolean; type: { displayName: string }; settings?: { displayName?: string } }
+  context?: { buildId?: number; buildDefinitionName?: string }
+}
+
+interface TimelineRecord {
+  name: string
+  type: string
+  result?: string
+  log?: { url: string } | null
+  issues?: { type: string; message: string }[]
+}
+
+const LOG_TAIL_LINES = 40
+
+export async function getFailedChecks(pr: PullRequest): Promise<CheckFailure[]> {
+  const artifact = `vstfs:///CodeReview/CodeReviewId/${pr.projectId}/${pr.id}`
+  const url = `${projectApi(pr.repoRef)}/policy/evaluations?artifactId=${encodeURIComponent(artifact)}&api-version=7.1-preview.1`
+  const { value } = await request<{ value: PolicyEvaluation[] }>(url)
+  const failed = value.filter((policy) => policy.status === 'rejected' && policy.context?.buildId)
+  return Promise.all(failed.map((policy) => getBuildFailure(pr.repoRef, policy)))
+}
+
+async function getBuildFailure(repoRef: RepoRef, policy: PolicyEvaluation): Promise<CheckFailure> {
+  const buildId = policy.context!.buildId!
+  const timeline = await request<{ records: TimelineRecord[] } | null>(`${projectApi(repoRef)}/build/builds/${buildId}/timeline?${API}`)
+  const tasks = (timeline?.records ?? []).filter((record) => record.type === 'Task' && record.result === 'failed')
+  const details = await Promise.all(
+    tasks.map(async (task) => {
+      const errors = (task.issues ?? []).filter((issue) => issue.type === 'error').map((issue) => issue.message)
+      if (errors.length > 0 || !task.log) return [`${task.name}:`, ...errors]
+      const log = await request<string>(task.log.url, { accept: 'text/plain' })
+      return [`${task.name}:`, ...log.trimEnd().split('\n').slice(-LOG_TAIL_LINES)]
+    }),
+  )
+  return {
+    name: policy.configuration.settings?.displayName || policy.context?.buildDefinitionName || policy.configuration.type.displayName,
+    url: `${repoRef.orgUrl}/${encodeURIComponent(repoRef.project)}/_build/results?buildId=${buildId}`,
+    details: details.flat(),
+  }
+}

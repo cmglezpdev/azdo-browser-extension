@@ -1,0 +1,41 @@
+import type { Person, Thread } from './model'
+
+export const isOpen = (thread: Thread) => thread.status === 'active' || thread.status === 'pending'
+
+export type AuthorKind = 'me' | 'bot' | 'person'
+
+export interface AuthorGroup {
+  person: Person
+  kind: AuthorKind
+  threads: Thread[]
+}
+
+const KIND_ORDER: Record<AuthorKind, number> = { person: 0, bot: 1, me: 2 }
+
+export function groupByAuthor(threads: Thread[], meId: string | null, bots: string[]): AuthorGroup[] {
+  const groups = new Map<string, AuthorGroup>()
+  for (const thread of threads) {
+    const person = thread.comments[0].author
+    const group = groups.get(person.id) ?? { person, kind: authorKind(person, meId, bots), threads: [] }
+    group.threads.push(thread)
+    groups.set(person.id, group)
+  }
+  return [...groups.values()].sort((a, b) => KIND_ORDER[a.kind] - KIND_ORDER[b.kind] || b.threads.length - a.threads.length)
+}
+
+export const isBot = (person: Person, bots: string[]) =>
+  bots.some((bot) => bot.trim().toLowerCase() === person.name.trim().toLowerCase())
+
+const authorKind = (person: Person, meId: string | null, bots: string[]): AuthorKind =>
+  person.id === meId ? 'me' : isBot(person, bots) ? 'bot' : 'person'
+
+const REVIEW_SUMMARY = /\bhas reviewed your changes\b|^\W*(pr|pull request) summary\b|CURSOR_SUMMARY/im
+const FINDING = /\b(low|medium|high|critical) severity\b/i
+
+/** A bot's "I reviewed this" or summary comment, never a finding: it has no file, no severity and no human reply. */
+export const isReviewBotSummary = (thread: Thread, bots: string[]) =>
+  isOpen(thread) &&
+  thread.file === null &&
+  thread.comments.every((comment) => isBot(comment.author, bots)) &&
+  REVIEW_SUMMARY.test(thread.comments[0].text) &&
+  !FINDING.test(thread.comments[0].text)

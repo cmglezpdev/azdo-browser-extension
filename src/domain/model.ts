@@ -1,0 +1,52 @@
+export interface Person {
+  id: string
+  name: string
+  avatarUrl: string | null
+}
+
+export interface RepoRef {
+  orgUrl: string
+  project: string
+  repo: string
+}
+
+export type ThreadStatus = 'active' | 'pending' | 'fixed' | 'wontFix' | 'closed' | 'byDesign' | 'unknown'
+
+export interface Comment {
+  id: number
+  author: Person
+  text: string
+  date: string
+}
+
+export interface Thread {
+  id: number
+  status: ThreadStatus
+  file: { path: string; line: number | null } | null
+  comments: readonly [Comment, ...Comment[]]
+}
+
+export interface PullRequest {
+  id: number
+  repoRef: RepoRef
+  repoId: string
+  projectId: string
+  title: string
+  status: 'active' | 'completed' | 'abandoned'
+  author: Person
+  sourceRef: string
+  targetRef: string
+  sourceCommit: string
+  targetCommit: string
+}
+
+export interface Commit {
+  id: string
+  author: string
+  date: string
+  message: string
+}
+
+export type FileMap = ReadonlyMap<string, string | null>
+
+export const branchName = (ref: string) => ref.replace(/^refs\/heads\//, '')

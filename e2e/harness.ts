@@ -1,0 +1,83 @@
+import { join } from 'node:path'
+import { test as base, chromium, type BrowserContext, type Page } from '@playwright/test'
+
+/**
+ * Loads the built extension and opens real pull requests in public Azure DevOps projects, so the tests run
+ * against the page Microsoft ships today. Nobody is signed in there. Tests that need a user, a bot comment or
+ * a write answer those API calls themselves with `mockJson`.
+ */
+export const LIVE = {
+  repo: 'https://dev.azure.com/nekoiru/agentic-azure-devops/_git/repo-demo-02',
+  /** Active. 3 changed files, 18 active threads, `workitem-5-create-beautiful-webpage` into `main`. */
+  prId: 6,
+  authorId: 'e812a807-4726-792a-a119-8e643c43f071',
+}
+
+const OUT_DIR = process.env.AZX_OUT_DIR ?? '.output'
+
+export const test = base.extend<{ context: BrowserContext; page: Page }>({
+  context: async ({}, use) => {
+    const extension = join(process.cwd(), OUT_DIR, 'chrome-mv3')
+    const context = await chromium.launchPersistentContext('', {
+      channel: 'chromium',
+      viewport: { width: 1500, height: 950 },
+      permissions: ['clipboard-read', 'clipboard-write'],
+      args: [`--disable-extensions-except=${extension}`, `--load-extension=${extension}`],
+    })
+    await use(context)
+    await context.close()
+  },
+  page: async ({ context }, use) => {
+    await use(context.pages()[0] ?? (await context.newPage()))
+  },
+})
+
+export { expect } from '@playwright/test'
+
+export interface Captured {
+  method: string
+  url: string
+  body: unknown
+}
+
+/** Answers every call to `url` with `json`, or with what `json` returns. Returns the calls it answered. */
+export async function mockJson(context: BrowserContext, url: RegExp, json: unknown | ((call: Captured) => unknown)): Promise<Captured[]> {
+  const calls: Captured[] = []
+  await context.route(url, async (route) => {
+    const request = route.request()
+    const call = { method: request.method(), url: request.url(), body: request.postDataJSON() as unknown }
+    calls.push(call)
+    await route.fulfill({ json: typeof json === 'function' ? (json as (call: Captured) => unknown)(call) : json })
+  })
+  return calls
+}
+
+export const signInAs = (context: BrowserContext, id: string, name = 'Test User') =>
+  mockJson(context, /_apis\/connectionData/, { authenticatedUser: { id, providerDisplayName: name, descriptor: `aad.${id}` } })
+
+let nextThreadId = 900_000
+
+/** A thread in the shape the Azure DevOps API returns. */
+export function rawThread(author: string, content: string, over: Record<string, unknown> = {}) {
+  return {
+    id: nextThreadId++,
+    status: 'active',
+    threadContext: null,
+    comments: [
+      {
+        id: 1,
+        commentType: 'text',
+        content,
+        publishedDate: '2026-12-11T10:00:00Z',
+        author: { id: author, displayName: author },
+      },
+    ],
+    ...over,
+  }
+}
+
+/** Azure DevOps has no dark theme for anonymous visitors. This sets the variables its dark theme sets. */
+export const useDarkTheme = (page: Page) =>
+  page.addStyleTag({
+    content: `body{--background-color:rgba(32,31,30,1);--text-primary-color:rgba(255,255,255,1);--text-secondary-color:rgba(255,255,255,.7);--callout-background-color:rgba(50,49,48,1);--communication-foreground:rgba(75,161,237,1);--palette-neutral-4:50,49,48;--palette-neutral-10:72,70,68}`,
+  })
