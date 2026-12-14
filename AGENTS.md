@@ -17,13 +17,14 @@ A Chromium extension that improves the pull request and file pages of Azure DevO
 | `src/azdo/history.ts` | Reads a file's history for blame, and follows it through moves. |
 | `src/azdo/commitCache.ts` | Keeps the commits of open PRs between page loads. |
 | `src/azdo/queries.ts` | React Query hooks. The only cache in memory. Two features that need the same data use the same hook. |
-| `src/app/` | Routing, settings, toasts, `dom.tsx` with `useAnchors` and `Slot`, and `hiddenRows.ts` to hide rows of native lists. |
+| `src/app/` | Routing, settings, `features.ts` with the table of features, toasts, `dom.tsx` with `useAnchors` and `Slot`, and `hiddenRows.ts` to hide rows of native lists. |
 | `src/bridge/` | The script in the page's own world, and the attributes and events it shares with the rest. |
 | `src/features/<name>/` | One folder per feature, with its own CSS file. |
 | `e2e/` | `harness.ts` loads the built extension and mocks signed-in calls. One spec per feature. |
 
 ## Rules
 
+- Every feature has a row in `src/app/features.ts`, which makes its setting and its switch. Only closing bot summaries has none, because its own setting has an Off. When a feature is off, it renders nothing and makes no calls of its own.
 - Find page elements with `useAnchors(selector)` and render into the page with `<Slot>`. Azure DevOps re-renders at any time, and `Slot` puts itself back.
 - Prefer stable hooks for selectors, in this order: our `data-azx-*` attributes, `repos-*` classes, `__bolt-*` ids, roles. Never match on visible text that can be translated or change.
 - If a selector matches nothing, the feature shows nothing. It never breaks the page.

@@ -21,9 +21,11 @@ export function App({ href }: { href: string }) {
   return (
     <QueryClientProvider client={queryClient}>
       <ToastProvider>
-        <Contained>
-          <StockIcons />
-        </Contained>
+        {settings.materialIcons && (
+          <Contained>
+            <StockIcons />
+          </Contained>
+        )}
         <Features route={parseRoute(href)} settings={settings} />
       </ToastProvider>
     </QueryClientProvider>
@@ -51,7 +53,7 @@ function Features({ route, settings }: { route: Route; settings: Settings }) {
             <PrList repoRef={route.repoRef} settings={settings} />
           </Contained>
           {/* Filters draw every row, and these tabs go back years. */}
-          {route.tab !== 'completed' && route.tab !== 'abandoned' && (
+          {(settings.prFilters || settings.sectionTabs) && route.tab !== 'completed' && route.tab !== 'abandoned' && (
             <Contained key={`filters-${repoUrl(route.repoRef)}`}>
               <PrFilters repoRef={route.repoRef} settings={settings} />
             </Contained>
@@ -69,7 +71,7 @@ function Features({ route, settings }: { route: Route; settings: Settings }) {
           </Contained>
           {route.tab === 'overview' && settings.foldFeed && (
             <Contained key={`feed-${route.prId}`}>
-              <FoldedFeed route={route} />
+              <FoldedFeed route={route} settings={settings} />
             </Contained>
           )}
           {route.tab === 'files' && (
@@ -78,7 +80,7 @@ function Features({ route, settings }: { route: Route; settings: Settings }) {
                 <PrFiles route={route} settings={settings} />
               </Contained>
               <Contained key={`blame-${route.prId}`}>
-                <Blame route={route} />
+                <Blame route={route} settings={settings} />
               </Contained>
             </>
           )}

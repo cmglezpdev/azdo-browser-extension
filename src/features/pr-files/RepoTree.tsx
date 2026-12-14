@@ -16,11 +16,12 @@ interface RepoTreeProps {
   /** The file on screen. */
   current: string | null
   autoFocus: boolean
+  materialIcons: boolean
   onOpen: (path: string) => void
   onEscape: () => void
 }
 
-export function RepoTree({ files, changed, current, autoFocus, onOpen, onEscape }: RepoTreeProps) {
+export function RepoTree({ files, changed, current, autoFocus, materialIcons, onOpen, onEscape }: RepoTreeProps) {
   const [query, setQuery] = useState('')
   const typed = useDeferredValue(query.trim())
   const [expanded, setExpanded] = useState<ReadonlySet<string>>(() => new Set(current ? foldersAbove(current) : []))
@@ -98,7 +99,7 @@ export function RepoTree({ files, changed, current, autoFocus, onOpen, onEscape 
     return (
       <div key={key} {...props} role="treeitem" aria-level={depth + 1} aria-expanded={isOpen} aria-selected={index === active} style={{ paddingLeft: 12 + depth * 16 }}>
         <span className="azx-chevron">{node.children && <Icon name={isOpen ? 'ChevronDownMed' : 'ChevronRightMed'} className="small" />}</span>
-        <FileIcon path={node.path} kind={!node.children ? 'file' : isOpen ? 'open-folder' : 'folder'} />
+        <FileIcon path={node.path} kind={!node.children ? 'file' : isOpen ? 'open-folder' : 'folder'} material={materialIcons} />
         <span className="azx-repo-name">{node.name}</span>
         {(changed.has(node.path) || (node.children && changedFolders.has(node.path))) && <span className="azx-changed-dot" />}
       </div>
@@ -110,7 +111,7 @@ export function RepoTree({ files, changed, current, autoFocus, onOpen, onEscape 
     const { key, ...props } = rowProps(index, match.path)
     return (
       <div key={key} {...props} role="option" aria-selected={index === active} style={{ paddingLeft: 12 }}>
-        <FileIcon path={match.path} kind="file" />
+        <FileIcon path={match.path} kind="file" material={materialIcons} />
         <MatchedPath match={match} />
         {changed.has(match.path) && <span className="azx-changed-dot" />}
       </div>

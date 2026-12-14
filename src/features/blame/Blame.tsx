@@ -1,18 +1,19 @@
 import { useEffect, useState } from 'react'
 import { usePullRequest } from '@/azdo/queries'
 import type { PrRoute } from '@/app/App'
+import type { Settings } from '@/app/settings'
 import type { PullRequest } from '@/domain/model'
 import { LineBlame, LoadingLine } from './LineBlame'
 import { isSameLine, lineAt, type LineRef } from './lines'
 import { OtherPrLines } from './OtherPrLines'
 import './blame.css'
 
-export function Blame({ route }: { route: PrRoute }) {
-  const { data: pr } = usePullRequest(route.repoRef, route.prId)
+export function Blame({ route, settings }: { route: PrRoute; settings: Settings }) {
+  const { data: pr } = usePullRequest(route.repoRef, route.prId, settings.blame || settings.otherPrChanges)
   return (
     <>
-      <ClickedLine pr={pr} />
-      {pr && <OtherPrLines pr={pr} />}
+      {settings.blame && <ClickedLine pr={pr} />}
+      {settings.otherPrChanges && pr && <OtherPrLines pr={pr} />}
     </>
   )
 }

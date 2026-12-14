@@ -12,13 +12,13 @@ const TITLE = '.repos-pr-list [role="row"] .bolt-table-two-line-cell .body-l'
 export function PrList({ repoRef, settings }: { repoRef: RepoRef; settings: Settings }) {
   return (
     <>
-      <Comments repoRef={repoRef} bots={settings.reviewBots} />
-      <Stacks repoRef={repoRef} />
+      {settings.commentAuthors && <Comments repoRef={repoRef} bots={settings.reviewBots} preview={settings.commentPreview} />}
+      {settings.stackPills && <Stacks repoRef={repoRef} />}
     </>
   )
 }
 
-function Comments({ repoRef, bots }: { repoRef: RepoRef; bots: string[] }) {
+function Comments({ repoRef, bots, preview }: { repoRef: RepoRef; bots: string[]; preview: boolean }) {
   const counts = useAnchors(COMMENT_COUNT)
   const me = useMe(repoRef.orgUrl)
   // Azure DevOps drops other columns in a narrow window, so this one's position changes.
@@ -32,7 +32,7 @@ function Comments({ repoRef, bots }: { repoRef: RepoRef; bots: string[] }) {
     <>
       {column && <style>{`.repos-pr-list > colgroup > col:nth-child(${column}) { width: 12.5rem !important; }`}</style>}
       {counts.map((count, index) => (
-        <OpenThreads key={index} count={count} repoRef={repoRef} meId={me.data?.id ?? null} bots={bots} />
+        <OpenThreads key={index} count={count} repoRef={repoRef} meId={me.data?.id ?? null} bots={bots} preview={preview} />
       ))}
     </>
   )

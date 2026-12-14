@@ -7,7 +7,8 @@ import { rowPrId } from '@/features/pr-list/row'
 const ROW = `${PR_LIST} [role=row]`
 const SECTION = '.repos-pr-section-card'
 /** Only Mine names its sections. Their last row is a link to more PRs, so drawing every row loads nothing. */
-const NAMED_LIST = `${SECTION}:has(.repos-pr-section-header-title) ${PR_LIST}`
+const MINE_LIST = `${SECTION}:has(.repos-pr-section-header-title) ${PR_LIST}`
+const ACTIVE_LIST = `${SECTION}:not(:has(.repos-pr-section-header-title)) ${PR_LIST}`
 
 export interface Row {
   element: Element
@@ -63,13 +64,16 @@ export function useSections(): Section[] {
   return sections
 }
 
-/**
- * The page draws only the rows near the window. A filter and a count need all of them. On Active, drawing
- * the last row loads 50 more PRs, so there this holds only while `filtering`.
- */
-export function useAllRows(filtering: boolean) {
+/** The page draws only the rows near the window. A filter, its list of tags and a count need all of them. */
+export function useAllRows({ onMine, onActive }: { onMine: boolean; onActive: boolean }) {
+  useDrawnRows(MINE_LIST, onMine)
+  useDrawnRows(ACTIVE_LIST, onActive)
+}
+
+/** On Active, drawing the last row loads 50 more PRs, so this goes on until there are no more. */
+function useDrawnRows(selector: string, enabled: boolean) {
   useEffect(() => {
-    const selector = filtering ? PR_LIST : NAMED_LIST
+    if (!enabled) return
     const drawn = new Set<Element>()
     const apply = () => {
       for (const list of document.querySelectorAll(selector)) {
@@ -78,16 +82,16 @@ export function useAllRows(filtering: boolean) {
           send(list, 'azx:draw-all-rows', null)
         }
         const last = [...list.querySelectorAll(ROW)].at(-1)
-        if (last && rowPrId(last) === null && !list.matches(NAMED_LIST)) send(list, 'azx:load-more-rows', null)
+        if (last && rowPrId(last) === null && selector === ACTIVE_LIST) send(list, 'azx:load-more-rows', null)
       }
     }
     apply()
     const stop = onDomChange(apply)
     return () => {
       stop()
-      for (const list of drawn) if (!list.matches(NAMED_LIST)) send(list, 'azx:draw-rows-in-view', null)
+      for (const list of drawn) send(list, 'azx:draw-rows-in-view', null)
     }
-  }, [filtering])
+  }, [selector, enabled])
 }
 
 export function useHiddenRows(sections: Section[], isHidden: (row: Row) => boolean) {

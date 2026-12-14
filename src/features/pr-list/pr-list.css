@@ -1,5 +1,7 @@
 /* The card replaces the tooltip of the native count. */
-.bolt-table-cell-content:has(> .azx-open-threads) > :not(.azx-open-threads) { pointer-events: none; }
+.bolt-table-cell-content:has(> .azx-open-threads > button) > :not(.azx-open-threads) { pointer-events: none; }
+/* Without the card there is nothing to press, so a click goes to the row. */
+.azx-open-threads:not(:has(> button)) { pointer-events: none; }
 
 .azx-open-threads { margin-left: 8px; }
 
