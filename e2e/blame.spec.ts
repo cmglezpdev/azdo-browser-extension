@@ -80,6 +80,18 @@ test('a click on a line shows who last changed it, on both sides and inline', as
   await expect(stripes(page)).toHaveCount(0)
 })
 
+test('follows a file that the PR moved and edited, on both sides', async ({ page }) => {
+  // Completed. It moves /app.js to /src/app.js and changes three lines in it.
+  await page.goto('https://dev.azure.com/consultations/hue_out_there/_git/hue_out_there/pullrequest/34?_a=files&path=/src/app.js')
+  await expect(page.locator(`${CODE_EDITOR}[${ATTR.commit}] .lines-content > .view-lines > .view-line`).first()).toBeVisible()
+  await clickLine(side(page, 'modified'), 12)
+  await expect(note(page)).toHaveText(/pnwjce, .* ago/)
+  await clickLine(side(page, 'modified'), 7)
+  await expect(note(page)).toHaveText(/Alistair Blake, .* ago/)
+  await clickLine(side(page, 'original'), 2)
+  await expect(note(page)).toHaveText(/Karl Polintan, .* ago/)
+})
+
 test('selecting text does not ask for blame', async ({ page }) => {
   await openFile(page, '/README.md')
   const line = (await side(page, 'modified').locator('.lines-content > .view-lines > .view-line').nth(2).boundingBox())!

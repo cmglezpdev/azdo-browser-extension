@@ -246,6 +246,24 @@ export async function getFileHistory(repoRef: RepoRef, commit: string, path: str
   return (await request<{ value: RawCommit[] }>(url)).value.map(toCommit)
 }
 
+export interface Move {
+  /** The commit before the move, and where the file was in it. */
+  from: { path: string; commit: string }
+  oldBlob: string
+  newBlob: string
+}
+
+/** Null when the commit did not move a file to this path. */
+export async function getMove(repoRef: RepoRef, commit: string, path: string): Promise<Move | null> {
+  const { parents, changes } = await request<{
+    parents: string[]
+    changes: { item: { path: string; objectId: string; originalObjectId?: string }; sourceServerItem?: string }[]
+  }>(`${repoApi(repoRef)}/commits/${commit}?${query({ changeCount: 5000 })}`)
+  const change = changes.find(({ item }) => item.path === path)
+  if (!change?.sourceServerItem || !change.item.originalObjectId || !parents[0]) return null
+  return { from: { path: change.sourceServerItem, commit: parents[0] }, oldBlob: change.item.originalObjectId, newBlob: change.item.objectId }
+}
+
 const ANNOTATE = 'ms.vss-code-web.annotate-git-diffs-data-provider'
 const UNCHANGED = 0
 

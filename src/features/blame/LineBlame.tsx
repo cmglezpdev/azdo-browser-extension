@@ -222,7 +222,7 @@ function CommitNote({ pr, commit, isFirst }: { pr: PullRequest; commit: Commit; 
                 </a>
               )}
             </div>
-            {isFirst && <div className="azx-blame-hint">The file's history starts at this commit. If it was moved here, the line can be older.</div>}
+            {isFirst && <div className="azx-blame-hint">The file's history starts at this commit. A line copied from another file can be older.</div>}
           </div>,
           document.body,
         )}

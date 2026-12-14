@@ -1,3 +1,5 @@
+import { diffArrays } from 'diff'
+
 /** `count` lines that are the same in both files, from `parentLine` in the older one and `line` in the newer one. */
 export interface UnchangedBlock {
   parentLine: number
@@ -5,10 +7,56 @@ export interface UnchangedBlock {
   count: number
 }
 
+export interface ParentFile {
+  blobId: string | null
+  unchanged: UnchangedBlock[]
+}
+
 export interface Revision {
   commitId: string
   blobId: string
-  parents: { blobId: string | null; unchanged: UnchangedBlock[] }[]
+  parents: ParentFile[]
+}
+
+export const EVERY_LINE: UnchangedBlock[] = [{ parentLine: 1, line: 1, count: Infinity }]
+
+/** Part of a file's history, newest first. */
+export interface HistoryPart {
+  revisions: Revision[]
+  /** Set when these revisions are from the path the file had before a move. It is the file just before that move. */
+  movedFrom?: ParentFile
+  /** The first commit at this path is the last revision here, and nobody has looked yet whether it moved the file. */
+  mayBeMoved: boolean
+}
+
+const NOT_READ: ParentFile = { blobId: 'not read', unchanged: EVERY_LINE }
+
+/** One history out of its parts, in order. It carries on through moves, which the commits at one path do not. */
+export function joinHistory(parts: HistoryPart[]): Revision[] {
+  const joined: Revision[] = []
+  const startFrom = (parent: ParentFile) => {
+    const first = joined.pop()
+    if (first) joined.push({ ...first, parents: [parent] })
+  }
+  for (const { revisions, movedFrom } of parts) {
+    if (movedFrom) startFrom(movedFrom)
+    joined.push(...revisions)
+  }
+  if (parts.at(-1)?.mayBeMoved) startFrom(NOT_READ)
+  return joined
+}
+
+export function unchangedBlocks(older: string, newer: string): UnchangedBlock[] {
+  const lines = (text: string) => text.split(/\r?\n/)
+  const blocks: UnchangedBlock[] = []
+  let parentLine = 1
+  let line = 1
+  for (const { added, removed, count } of diffArrays(lines(older), lines(newer))) {
+    if (!added && !removed) blocks.push({ parentLine, line, count })
+    if (!added) parentLine += count
+    if (!removed) line += count
+  }
+  return blocks
 }
 
 export interface Blame {

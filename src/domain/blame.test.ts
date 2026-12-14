@@ -1,5 +1,5 @@
 import { expect, test } from 'vitest'
-import { computeBlame, traceLines, type Revision } from './blame'
+import { computeBlame, joinHistory, traceLines, unchangedBlocks, type Revision } from './blame'
 
 const created: Revision = { commitId: 'created', blobId: 'v1', parents: [{ blobId: null, unchanged: [] }] }
 
@@ -50,4 +50,28 @@ test('keeps line numbers straight when edits above shift a line many times', () 
     parents: [{ blobId: index === count - 1 ? null : `v${index + 1}`, unchanged: [{ parentLine: 1, line: 2, count: count - index - 1 }] }],
   }))
   expect(computeBlame(revisions, count).lines).toEqual(revisions.map((revision) => revision.commitId))
+})
+
+test('follows a file through a move that also edited it', () => {
+  const edited: Revision = { commitId: 'edited', blobId: 'n2', parents: [{ blobId: 'n1', unchanged: [{ parentLine: 1, line: 2, count: 3 }] }] }
+  const moved: Revision = { commitId: 'moved', blobId: 'n1', parents: [{ blobId: null, unchanged: [] }] }
+  const before = { revisions: [edited, moved], mayBeMoved: true }
+  const origins = traceLines(joinHistory([before]), 4)
+  expect(origins.map(({ commitId, settled }) => [commitId, settled])).toEqual([['edited', true], ['moved', false], ['moved', false], ['moved', false]])
+
+  const movedFrom = { blobId: 'v1', unchanged: unchangedBlocks('a\nb\nc', 'a\nB\nc') }
+  const history = joinHistory([before, { revisions: [created], movedFrom, mayBeMoved: false }])
+  expect(computeBlame(history, 4)).toEqual({ lines: ['edited', 'created', 'moved', 'created'], incomplete: false })
+})
+
+test('a file that was not moved starts at its first commit', () => {
+  const parts = [{ revisions: [created], mayBeMoved: true }, { revisions: [], mayBeMoved: false }]
+  expect(computeBlame(joinHistory(parts), 2)).toEqual({ lines: ['created', 'created'], incomplete: false })
+})
+
+test('finds the unchanged lines of two texts, whatever their line endings', () => {
+  expect(unchangedBlocks('a\r\nb\r\nc\r\nd', 'x\na\nc\nd')).toEqual([
+    { parentLine: 1, line: 2, count: 1 },
+    { parentLine: 3, line: 3, count: 2 },
+  ])
 })

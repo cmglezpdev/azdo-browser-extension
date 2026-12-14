@@ -1,10 +1,13 @@
 import { QueryClient, useInfiniteQuery, useQueries, useQuery } from '@tanstack/react-query'
 import { useEffect, useMemo } from 'react'
-import { traceLines, type Origin } from '@/domain/blame'
+import { joinHistory, traceLines, type Origin } from '@/domain/blame'
 import type { Commit, PullRequest, RepoRef } from '@/domain/model'
 import { classifyFiles, type FileOwner } from '@/domain/ownership'
 import { buildStack, type Dependency, type PrCommits, type Stack } from '@/domain/stack'
 import * as azdo from './client'
+import { firstStep, readStep, type FileVersion } from './history'
+
+export type { FileVersion }
 
 const SECOND = 1000
 const FOREVER = { staleTime: Infinity, gcTime: 10 * 60 * SECOND }
@@ -137,24 +140,17 @@ export const useRepoFiles = (repoRef: RepoRef, commit: string | undefined, enabl
     ...FOREVER,
   })
 
-export interface FileVersion {
-  path: string
-  commit: string
-}
-
 export interface FileBlame {
   /** One per line, from line 1 to `lineCount`. Undefined until the first commits are read. */
   origins: Origin[] | undefined
   commits: ReadonlyMap<string, Commit>
-  /** The oldest commit with the file at this path. Null until the whole history is read. */
+  /** The oldest commit with the file, at this path or one it was moved from. Null until the whole history is read. */
   firstCommit: string | null
   /** True once `isEnough` holds or the whole history is read. */
   done: boolean
   error: Error | null
   retry: () => void
 }
-
-const HISTORY_BATCH = 50
 
 /**
  * Who wrote the first `lineCount` lines of a file version. Reads its history in batches, newest first, and
@@ -169,21 +165,15 @@ export function useBlame(
 ): FileBlame {
   const { data, error, hasNextPage, isFetching, fetchNextPage, refetch, isFetchNextPageError } = useInfiniteQuery({
     queryKey: ['blame', pr.repoId, commit, path],
-    queryFn: async ({ pageParam: skip }) => {
-      const commits = await azdo.getFileHistory(pr.repoRef, commit, path, skip, HISTORY_BATCH)
-      const revisions = commits.length > 0 ? await azdo.getRevisions(pr, path, commits.map(({ id }) => id)) : []
-      // Revisions carry no commit id, only their position. A missing one would blame the wrong people.
-      if (revisions.length !== commits.length) throw new Error('Azure DevOps has no line history for this file')
-      return { commits, revisions }
-    },
-    initialPageParam: 0,
-    getNextPageParam: (last, pages) => (last.commits.length < HISTORY_BATCH ? undefined : pages.length * HISTORY_BATCH),
+    queryFn: ({ pageParam: step }) => readStep(pr, step),
+    initialPageParam: firstStep({ path, commit }),
+    getNextPageParam: (last) => last.next,
     enabled,
     ...FOREVER,
   })
   const pages = data?.pages
   const origins = useMemo(() => {
-    const revisions = pages?.flatMap((page) => page.revisions) ?? []
+    const revisions = joinHistory(pages ?? [])
     return revisions.length > 0 ? traceLines(revisions, lineCount) : undefined
   }, [pages, lineCount])
   const commits = useMemo(() => new Map(pages?.flatMap((page) => page.commits.map((entry) => [entry.id, entry] as const))), [pages])
@@ -192,6 +182,6 @@ export function useBlame(
   useEffect(() => {
     if (needsMore) void fetchNextPage()
   }, [needsMore, fetchNextPage])
-  const firstCommit = (!hasNextPage && pages?.at(-1)?.commits.at(-1)?.id) || null
+  const firstCommit = (!hasNextPage && pages?.flatMap((page) => page.commits).at(-1)?.id) || null
   return { origins, commits, firstCommit, done, error, retry: () => void (isFetchNextPageError ? fetchNextPage() : refetch()) }
 }
