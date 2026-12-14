@@ -42,6 +42,7 @@ async function request<T>(url: string, init: { method?: string; body?: unknown; 
     const text = await response.text()
     if (!response.ok) throw new AzdoError(response.status, errorMessage(text) ?? `Azure DevOps answered ${response.status}`)
     if (init.accept === 'text/plain') return text as T
+    if (response.status === 204) return null as T
     try {
       return JSON.parse(text) as T
     } catch {
@@ -290,11 +291,14 @@ interface TimelineRecord {
   name: string
   type: string
   result?: string
-  log?: { url: string } | null
-  issues?: { type: string; message: string }[]
+  log?: { id: number } | null
+  issues?: { type: string; message: string }[] | null
 }
 
 const LOG_TAIL_LINES = 40
+
+/** Colors, and the time that Azure DevOps puts before each log line. */
+const LOG_NOISE = /\u001b\[[0-9;]*m|^\d{4}-\d\d-\d\dT[\d:.]+Z ?/g
 
 export async function getFailedChecks(pr: PullRequest): Promise<CheckFailure[]> {
   const artifact = `vstfs:///CodeReview/CodeReviewId/${pr.projectId}/${pr.id}`
@@ -306,19 +310,38 @@ export async function getFailedChecks(pr: PullRequest): Promise<CheckFailure[]> 
 
 async function getBuildFailure(repoRef: RepoRef, policy: PolicyEvaluation): Promise<CheckFailure> {
   const buildId = policy.context!.buildId!
-  const timeline = await request<{ records: TimelineRecord[] } | null>(`${projectApi(repoRef)}/build/builds/${buildId}/timeline?${API}`)
-  const tasks = (timeline?.records ?? []).filter((record) => record.type === 'Task' && record.result === 'failed')
-  const details = await Promise.all(
-    tasks.map(async (task) => {
-      const errors = (task.issues ?? []).filter((issue) => issue.type === 'error').map((issue) => issue.message)
-      if (errors.length > 0 || !task.log) return [`${task.name}:`, ...errors]
-      const log = await request<string>(task.log.url, { accept: 'text/plain' })
-      return [`${task.name}:`, ...log.trimEnd().split('\n').slice(-LOG_TAIL_LINES)]
-    }),
-  )
+  const build = `${projectApi(repoRef)}/build/builds/${buildId}`
+  const timeline = await request<{ records: TimelineRecord[] } | null>(`${build}/timeline?${API}`)
   return {
     name: policy.configuration.settings?.displayName || policy.context?.buildDefinitionName || policy.configuration.type.displayName,
     url: `${repoRef.orgUrl}/${encodeURIComponent(repoRef.project)}/_build/results?buildId=${buildId}`,
-    details: details.flat(),
+    details: timeline ? await getFailedSteps(build, timeline.records) : await getValidationErrors(build),
   }
+}
+
+async function getFailedSteps(build: string, records: TimelineRecord[]): Promise<string[]> {
+  const failed = records.filter((record) => record.result === 'failed' || record.result === 'canceled')
+  const tasks = failed.filter((record) => record.type === 'Task' && record.result === 'failed')
+  // A lost agent or a timeout fails the job and no step in it.
+  if (tasks.length === 0) return failed.flatMap((record) => errorsOf(record).map((error) => `${record.name}: ${error}`))
+  const details = await Promise.all(
+    tasks.map(async (task) => {
+      const errors = errorsOf(task)
+      if (errors.length > 0 || !task.log) return [`${task.name}:`, ...errors]
+      const log = await request<string>(`${build}/logs/${task.log.id}?${API}`, { accept: 'text/plain' })
+      const tail = log.trimEnd().split(/\r?\n/).slice(-LOG_TAIL_LINES)
+      return [`${task.name}:`, ...tail.map((line) => line.replace(LOG_NOISE, ''))]
+    }),
+  )
+  return details.flat()
+}
+
+const errorsOf = (record: TimelineRecord) => [
+  ...new Set((record.issues ?? []).filter((issue) => issue.type === 'error').map((issue) => issue.message)),
+]
+
+/** A build with a broken pipeline file never starts. It has no timeline, only these. */
+async function getValidationErrors(build: string): Promise<string[]> {
+  const { validationResults } = await request<{ validationResults?: { result: string; message: string }[] }>(`${build}?${API}`)
+  return (validationResults ?? []).filter(({ result }) => result === 'error').map(({ message }) => message)
 }
