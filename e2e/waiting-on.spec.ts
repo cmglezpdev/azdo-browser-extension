@@ -181,6 +181,7 @@ test('adds one from an organization that the user is signed out of', async ({ co
   await plus(page).click()
   await input(page).fill(`${HUE}/38`)
   await expect(popover(page).getByRole('list', { name: 'Found' })).toHaveText(/^!38 hue_out_thereStatus unknown/)
+  await expect(popover(page).getByRole('link', { name: 'Sign in to consultations' })).toHaveAttribute('href', /^https:\/\/consultations\.visualstudio\.com\/.*\/pullrequest\/38$/)
   await popover(page).getByRole('button', { name: 'Add !38 to the list' }).click()
   await expect(panel(page)).toContainText('Sign in to consultations to see 1 status')
   expect(writes).toEqual([created(listOf(OPEN))])

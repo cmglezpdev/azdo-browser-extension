@@ -6,6 +6,7 @@ import { useSettled } from '@/features/pr-page/useSettled'
 import { findLinks, linkKey, parseInput, repoRefFrom, toLink, type ListEntry, type PrLink } from './list'
 import { PrRow } from './PrRow'
 import { addToList, type Target } from './saveList'
+import { SignIns } from './SignIns'
 
 const canAdd = (state: PrState | undefined) => state?.kind === 'known' || state?.kind === 'signed-out'
 
@@ -108,6 +109,7 @@ export function AddPr({ target, pr, threads, entries }: AddPrProps) {
           </ul>
         </>
       )}
+      <SignIns prs={refs.map((ref, index) => ({ ...ref, state: states[index]! }))} />
     </>
   )
 }

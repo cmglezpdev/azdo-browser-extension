@@ -1,16 +1,16 @@
 import { useRef, useState, type ReactNode } from 'react'
 import type { PrRoute } from '@/app/App'
 import { Slot, useAnchors } from '@/app/dom'
-import { prUrl } from '@/app/route'
 import { useToast } from '@/app/toast'
 import { keys, queryClient, useMe, usePrStates, usePullRequest, useThreads, type PrState } from '@/azdo/queries'
 import type { RepoRef } from '@/domain/model'
 import { IconButton } from '@/features/pr-page/buttons'
 import { Popover } from '@/features/pr-page/Floating'
 import { AddPr } from './AddPr'
-import { linkKey, orgOf, readList, repoRefFrom, type ListEntry } from './list'
+import { linkKey, readList, repoRefFrom, type ListEntry } from './list'
 import { groupOf, PrRow, type Group } from './PrRow'
 import { removeFromList, type Target } from './saveList'
+import { SignIns } from './SignIns'
 import './waiting-on.css'
 
 interface Item extends ListEntry {
@@ -67,7 +67,7 @@ export function WaitingOn({ route: { repoRef, prId } }: { route: PrRoute }) {
             </div>
             <ul aria-label="Waiting on">{others.map(toRow)}</ul>
             {merged.length > 0 && <Merged count={merged.length}>{merged.map(toRow)}</Merged>}
-            <SignIns items={items} />
+            <SignIns prs={items.map(({ link, ...row }) => ({ ...row, prId: link.prId }))} />
           </div>
         )}
       </div>
@@ -130,29 +130,6 @@ function AddButton({ children }: { children: ReactNode }) {
       )}
     </div>
   )
-}
-
-function SignIns({ items }: { items: Item[] }) {
-  const byOrg = Map.groupBy(
-    items.filter(({ state }) => state.kind === 'signed-out'),
-    ({ repoRef }) => orgOf(repoRef.orgUrl),
-  )
-  return [...byOrg].map(([org, [first, ...rest]]) => (
-    <div key={org} className="azx-waiting-sign-in body-s flex-row flex-center">
-      <span className="flex-grow">
-        Sign in to {org} to see {rest.length === 0 ? '1 status' : `${rest.length + 1} statuses`}
-      </span>
-      <a
-        className="bolt-button bolt-link-button enabled bolt-focus-treatment flex-noshrink"
-        href={prUrl(first!.repoRef, first!.link.prId)}
-        target="_blank"
-        rel="noreferrer"
-        aria-label={`Sign in to ${org}`}
-      >
-        Sign in
-      </a>
-    </div>
-  ))
 }
 
 function Merged({ count, children }: { count: number; children: ReactNode }) {

@@ -41,7 +41,7 @@ export function PrRow({ repoRef, prId, state, children }: PrRowProps) {
     <li className="azx-waiting-row flex-row">
       <GroupIcon group={groupOf(state)} />
       <div className="azx-waiting-text flex-grow">
-        <a className="azx-waiting-link body-m text-ellipsis" href={prUrl(repoRef, prId)} title={title}>
+        <a className="azx-waiting-link bolt-link no-underline-link body-m text-ellipsis" href={prUrl(repoRef, prId)} title={title}>
           !{prId} {title}
         </a>
         <div className="body-s secondary-text text-ellipsis" title={status}>
