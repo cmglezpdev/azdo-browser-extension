@@ -10,7 +10,8 @@ export default defineContentScript({
     document.body.append(container)
     const root = createRoot(container)
     const render = () => root.render(<App href={location.href} />)
-    ctx.addEventListener(window, 'wxt:locationchange', render)
+    // The event comes before `location` changes, so this waits for the next task.
+    ctx.addEventListener(window, 'wxt:locationchange', () => void setTimeout(render))
     ctx.onInvalidated(() => {
       root.unmount()
       container.remove()
