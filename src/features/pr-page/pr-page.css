@@ -1,0 +1,71 @@
+.azx-floating { position: fixed; z-index: 10000010; }
+
+.azx-tip { pointer-events: none; }
+
+.azx-target, .azx-thread-prompt, .azx-prompt-menu { display: inline-flex; align-items: center; }
+
+/* Header. The native copy button next to the source branch has the same size. */
+.azx-target { gap: 2px; margin-left: 4px; }
+.azx-target .bolt-clipboard-button .bolt-button.icon-only { padding: 2px; }
+.azx-prompt-menu { flex-shrink: 0; }
+
+/* Menus */
+.azx-menu-popover { padding: 4px; }
+.azx-menu { display: flex; flex-direction: column; min-width: 220px; max-width: 320px; }
+.azx-menu button {
+  display: flex;
+  flex-direction: column;
+  padding: 6px 12px;
+  border: 0;
+  border-radius: 3px;
+  background: none;
+  color: inherit;
+  font: inherit;
+  line-height: 20px;
+  text-align: left;
+  cursor: pointer;
+}
+.azx-menu button:hover, .azx-menu button:focus-visible { outline: 0; background: color-mix(in srgb, currentColor 8%, transparent); }
+.azx-menu button[aria-disabled='true'] { color: var(--text-disabled-color, GrayText); cursor: default; }
+.azx-reason { color: var(--text-secondary-color, GrayText); font-size: 12px; line-height: 16px; }
+
+/* Change target */
+.azx-change-target { width: 340px; padding: 8px; }
+.azx-search { border-color: var(--palette-black-alpha-20, rgba(0, 0, 0, 0.2)); }
+.azx-search:focus-within { border-color: var(--communication-background, Highlight); }
+.azx-options { max-height: 260px; margin: 4px 0 0; padding: 0; overflow-y: auto; list-style: none; }
+.azx-options li { display: flex; align-items: center; gap: 8px; padding: 6px 8px; border-radius: 3px; cursor: pointer; }
+.azx-options li[aria-selected='true'] { background: color-mix(in srgb, currentColor 8%, transparent); }
+.azx-options li[aria-disabled='true'] { cursor: default; }
+.azx-note { margin: 0; padding: 12px 8px 8px; }
+.azx-error { margin: 8px; color: var(--status-error-text, #da0a00); overflow-wrap: anywhere; }
+
+.azx-confirm { padding: 8px; }
+.azx-confirm dl { display: grid; grid-template-columns: auto 1fr; gap: 4px 12px; margin: 12px 0 16px; }
+.azx-confirm dd { margin: 0; overflow-wrap: anywhere; }
+.azx-confirm .azx-error { margin: 0 0 12px; }
+.azx-actions { justify-content: flex-end; gap: 8px; }
+
+/* Stack bar */
+.azx-stack { display: block; padding: 0 32px 8px; color: var(--text-primary-color, CanvasText); font-size: 14px; }
+.azx-stack nav { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 16px; }
+/* The steps start on the line of the label. */
+.azx-stack ol { display: contents; list-style: none; }
+.azx-stack li { display: flex; align-items: center; gap: 6px; min-width: 0; white-space: nowrap; }
+.azx-step {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 20px;
+  height: 20px;
+  border-radius: 50%;
+  background: color-mix(in srgb, currentColor 12%, transparent);
+  font-size: 12px;
+  font-weight: 600;
+}
+.azx-stack li[aria-current] .azx-step { background: var(--communication-background, Highlight); color: var(--text-on-communication-background, #fff); }
+.azx-stack-title { max-width: 260px; overflow: hidden; text-overflow: ellipsis; }
+.azx-behind { color: var(--status-warning-text, #b85e06); }
+
+/* The comment filter's menu, while DefaultFilter clicks through it */
+.azx-filtering .bolt-portal:has(#__bolt-active_comments) { visibility: hidden; }
