@@ -21,6 +21,7 @@ It is not affiliated with Microsoft.
 | Feature | Description |
 | --- | --- |
 | **Active comments first** | Opens the discussion on **Active comments**. It stays on **Show everything** when there are none. |
+| **Fold resolved comments** | Each resolved comment is one line with its file, and neighbours share one bar. Click to open them. Active comments stay in full. |
 | **Copy the target branch** | Adds a copy button next to the target branch in the header. |
 | **Change the target branch** | Search for a branch and confirm, without leaving the header. |
 | **Close bot summaries** | Closes a review bot's "has reviewed your changes" and summary comments, with an undo. It never closes a finding, and never closes again what you reopened. By default it acts only on pull requests you created. |
@@ -70,6 +71,7 @@ After a new build, click the reload arrow on the extension's card, then reload t
 | **Bot names** | Display names of your review bots, one per line. | `Cursor` |
 | **Close bot summary comments** | Only on your pull requests, on every one you open, or off. | Only on yours |
 | **Show active comments first** | Opens the discussion on the active comments. | On |
+| **Fold resolved comments** | Shows resolved comments as one line until you click them. | On |
 | **Test files** | Patterns that **Hide tests** uses. | Common .NET and JavaScript names |
 | **Prompts** | Edit, add or remove the prompts that the copy buttons fill in. | One of each kind |
 

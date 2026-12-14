@@ -26,6 +26,7 @@ export const test = base.extend<{ context: BrowserContext; page: Page }>({
       args: [`--disable-extensions-except=${extension}`, `--load-extension=${extension}`],
     })
     await use(context)
+    await context.unrouteAll({ behavior: 'ignoreErrors' })
     await context.close()
   },
   page: async ({ context }, use) => {
@@ -85,6 +86,54 @@ export function rawThread(author: string, content: string, over: Record<string, 
     ],
     ...over,
   }
+}
+
+const PAGE_STATUS = { active: 1, fixed: 2, wontFix: 3, closed: 4, byDesign: 5, pending: 6 }
+
+/** A thread as the page embeds it: numbers for words, and its own format for dates. */
+const toPageThread = (thread: ReturnType<typeof rawThread>) => ({
+  ...thread,
+  status: PAGE_STATUS[thread.status as keyof typeof PAGE_STATUS],
+  pullRequestThreadContext: thread.threadContext && {
+    iterationContext: { firstComparingIteration: 1, secondComparingIteration: 1 },
+    changeTrackingId: 1,
+  },
+  publishedDate: thread.comments[0]!.publishedDate,
+  lastUpdatedDate: thread.comments[0]!.publishedDate,
+  isDeleted: false,
+  comments: thread.comments.map((comment) => ({ ...comment, commentType: 1, parentCommentId: 0, usersLiked: [] })),
+})
+
+/**
+ * Signs in on the live pull request and puts these threads at the top of its overview, newest first, above its
+ * own active ones. The API knows only these. Returns the changes that the page makes to them.
+ */
+export async function mockFeed(context: BrowserContext, threads: ReturnType<typeof rawThread>[]): Promise<Captured[]> {
+  const newest = Date.parse('2026-12-11T10:00:00Z')
+  threads.forEach((thread, index) => thread.comments.forEach((comment) => (comment.publishedDate = new Date(newest - index * 60_000).toISOString())))
+  await signInAs(context, LIST_USER, 'Me')
+  const patch = (text: string) =>
+    text
+      .replace('"ms.vss-web.user-claims-data":{', '"ms.vss-web.user-claims-data":{"member":true,')
+      .replace('"isAnonymous":true', '"isAnonymous":false')
+      .replace(/("repoV2\/[^"]*":)\d+/g, '$132766')
+      .replace('"discussionThreads":[', () => {
+        const json = JSON.stringify(threads.map(toPageThread)).replace(/</g, '\\u003c')
+        return `"discussionThreads":[${json.slice(1, -1).replace(/"(\d{4}-\d\d-\d\dT[\d:.]+Z)"/g, (_, date: string) => `"\\/Date(${Date.parse(date)})\\/"`)},`
+      })
+  for (const url of [/_git\/repo-demo-02\/pullrequest\/6/, /HierarchyQuery/]) {
+    await context.route(url, async (route) => {
+      const response = await route.fetch()
+      await route.fulfill({ response, body: patch(await response.text()) })
+    })
+  }
+  await mockJson(context, /pullRequests\/6\/threads\?/, () => ({ value: threads }))
+  return mockJson(context, /pullRequests\/6\/threads\/\d+$/, ({ url, body }: Captured) => {
+    const thread = threads.find(({ id }) => url.endsWith(`/threads/${id}`))!
+    const { status } = body as { status: number }
+    thread.status = Object.keys(PAGE_STATUS)[status - 1]!
+    return { ...toPageThread(thread), comments: [] }
+  })
 }
 
 export interface ListedPr {

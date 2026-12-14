@@ -8,6 +8,7 @@ export interface Settings {
   reviewBots: string[]
   autoCloseBotSummaries: 'mine' | 'all' | 'off'
   openActiveComments: boolean
+  collapseResolvedComments: boolean
   testGlobs: string[]
   hideTests: boolean
   hideOtherPrFiles: boolean
@@ -18,6 +19,7 @@ export const DEFAULT_SETTINGS: Settings = {
   reviewBots: ['Cursor'],
   autoCloseBotSummaries: 'mine',
   openActiveComments: true,
+  collapseResolvedComments: true,
   testGlobs: DEFAULT_TEST_GLOBS,
   hideTests: false,
   hideOtherPrFiles: false,

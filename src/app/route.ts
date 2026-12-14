@@ -7,7 +7,7 @@ export type PrListTab = 'mine' | 'active' | 'completed' | 'abandoned'
 export type Route =
   /** `tab` is null when the URL names none. Azure DevOps then opens on Mine, or on Active for a visitor. */
   | { kind: 'pr-list'; repoRef: RepoRef; tab: PrListTab | null }
-  | { kind: 'pr'; repoRef: RepoRef; prId: number; tab: PrTab; filePath: string | null }
+  | { kind: 'pr'; repoRef: RepoRef; prId: number; tab: PrTab; filePath: string | null; threadId: number | null }
   | { kind: 'other' }
 
 const REPO_PATH = /^\/(?:(?<project>[^/]+)\/)?_git\/(?<repo>[^/]+)(?<rest>\/.*)?$/
@@ -35,6 +35,7 @@ export function parseRoute(href: string): Route {
     prId: Number(prId),
     tab: (url.searchParams.get('_a') as PrTab | null) ?? 'overview',
     filePath: url.searchParams.get('path'),
+    threadId: Number(url.searchParams.get('discussionId')) || null,
   }
 }
 

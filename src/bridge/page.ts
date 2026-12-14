@@ -1,6 +1,6 @@
 import { fibers } from './fibers'
 import { closeFile, showFile } from './fileView'
-import { ATTR, CODE_EDITOR, DELETED_BLOCK, DIFF_CARD, FILE_ROW, TREE, type Requests } from './protocol'
+import { ATTR, CODE_EDITOR, DELETED_BLOCK, DIFF_CARD, FEED_ROW, FILE_ROW, TREE, type Requests } from './protocol'
 
 /* Runs in the page's world. Keep it small: everything that can live in the content script should. */
 
@@ -178,6 +178,28 @@ function describeDiffCard(element: Element) {
   }
 }
 
+interface FeedThread {
+  id: number
+  status: number
+}
+
+function findFeedThread(row: Element): FeedThread | undefined {
+  for (const { memoizedProps, stateNode } of fibers(row)) {
+    if (stateNode instanceof Element && stateNode !== row) return undefined
+    const item = memoizedProps?.item as { itemModel?: { originalThread?: FeedThread } } | undefined
+    if (item?.itemModel) return item.itemModel.originalThread
+  }
+}
+
+/** Fixed, won't fix, closed and by design. The API gives these as words, the page as numbers. */
+const RESOLVED = [2, 3, 4, 5]
+
+function describeFeedRow(row: Element) {
+  const thread = findFeedThread(row)
+  setAttribute(row, ATTR.thread, thread && String(thread.id))
+  setAttribute(row, ATTR.isResolved, thread && RESOLVED.includes(thread.status) ? 'true' : undefined)
+}
+
 function setAttribute(element: Element, name: string, value: string | undefined) {
   if (value === undefined) element.removeAttribute(name)
   else if (element.getAttribute(name) !== value) element.setAttribute(name, value)
@@ -188,6 +210,7 @@ function describePage() {
   document.querySelectorAll(FILE_ROW).forEach(describeFileRow)
   document.querySelectorAll(CODE_EDITOR).forEach(describeEditor)
   document.querySelectorAll(DIFF_CARD).forEach(describeDiffCard)
+  document.querySelectorAll(FEED_ROW).forEach(describeFeedRow)
 }
 
 function on<K extends keyof Requests>(type: K, handle: (target: HTMLElement, detail: Requests[K]) => void) {

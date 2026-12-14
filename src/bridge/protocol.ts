@@ -25,6 +25,10 @@ export const ATTR = {
   lineCount: 'data-azx-lines',
   /** On a block of deleted lines in an inline diff: the line number of its first line on the left side. */
   originalLine: 'data-azx-original-line',
+  /** On a row of the overview's feed that shows a comment thread: its id. */
+  thread: 'data-azx-thread',
+  /** On such a row, when the thread is resolved, closed, won't fix or by design. */
+  isResolved: 'data-azx-resolved',
 } as const
 
 export const PR_LIST = '.repos-pr-list'
@@ -37,6 +41,10 @@ export const CODE_EDITOR = '.vss-base-editor:has(> .monaco-diff-editor, > .monac
 /** One file in the list of all changed files. */
 export const DIFF_CARD = '.repos-summary-header'
 export const DELETED_BLOCK = '.editor.modified .view-zones > .view-lines.line-delete'
+/** The list of comments and pushes on the overview. */
+export const FEED = '.activity-feed-list'
+/** Direct children only, because the card of a push holds a table with rows of its own. */
+export const FEED_ROW = `${FEED} > tbody > .bolt-timeline-row`
 /** Our own read-only editor for a file the PR did not change. Carries ATTR.path and ATTR.commit. */
 export const FILE_VIEW = '.azx-file-view'
 
