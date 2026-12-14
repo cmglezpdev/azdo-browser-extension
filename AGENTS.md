@@ -22,6 +22,7 @@ A Chromium extension that improves the pull request and file pages of Azure DevO
 | `src/bridge/` | The script in the page's own world, and the attributes and events it shares with the rest. |
 | `src/features/<name>/` | One folder per feature, with its own CSS file. |
 | `e2e/` | `harness.ts` loads the built extension and mocks signed-in calls. One spec per feature. |
+| `install.sh`, `install.ps1` | Install the latest release. The README runs them from `main`, and they find the zip by its name. If you rename the zip, change both. |
 
 ## Rules
 
