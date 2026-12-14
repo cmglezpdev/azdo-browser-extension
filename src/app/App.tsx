@@ -70,7 +70,7 @@ function Features({ route, settings }: { route: Route; settings: Settings }) {
           <Contained key={`page-${route.prId}`}>
             <PrPage route={route} settings={settings} />
           </Contained>
-          {route.tab === 'overview' && (
+          {route.tab === 'overview' && settings.waitingOn && (
             <Contained key={`waiting-${route.prId}`}>
               <WaitingOn route={route} />
             </Contained>

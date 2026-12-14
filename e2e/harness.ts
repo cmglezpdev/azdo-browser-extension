@@ -288,7 +288,7 @@ export async function mockMergedPr(context: BrowserContext) {
     lastMergeTargetCommit: { commitId: TARGET },
     repository: { id: 'repo', project: { id: 'project' } },
   })
-  const mine = raw(LIVE.prId, 'mine', MINE)
+  const mine = { ...raw(LIVE.prId, 'mine', MINE), description: `After ${LIVE.repo}/pullrequest/7` }
   const commits = (...ids: string[]) => ({
     value: ids.map((commitId) => ({ commitId, comment: '', author: { name: 'Someone', date: '2026-12-01T00:00:00Z' } })),
   })
