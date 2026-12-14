@@ -10,7 +10,7 @@
 	$dir = Join-Path $HOME 'refined-azdo'
 	$zip = Join-Path ([IO.Path]::GetTempPath()) "refined-azdo-$([Guid]::NewGuid()).zip"
 
-	$release = Invoke-RestMethod https://api.github.com/repos/cmglezpdev/azdo-browser-extension/releases/latest
+	$release = Invoke-RestMethod https://api.github.com/repos/cmglezpdev/refined-azdo/releases/latest
 	$asset = $release.assets | Where-Object name -like '*-chrome.zip'
 	if (-not $asset) { throw "Release $($release.tag_name) has no zip of the extension." }
 

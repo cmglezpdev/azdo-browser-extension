@@ -59,18 +59,18 @@ The extension is not in the Chrome Web Store. Each release has a zip with the bu
 On macOS or Linux, run this command in a terminal:
 
 ```sh
-curl -fsSL https://raw.githubusercontent.com/cmglezpdev/azdo-browser-extension/main/install.sh | sh
+curl -fsSL https://raw.githubusercontent.com/cmglezpdev/refined-azdo/main/install.sh | sh
 ```
 
 On Windows, run this command in PowerShell:
 
 ```powershell
-irm https://raw.githubusercontent.com/cmglezpdev/azdo-browser-extension/main/install.ps1 | iex
+irm https://raw.githubusercontent.com/cmglezpdev/refined-azdo/main/install.ps1 | iex
 ```
 
 The command puts the latest release in a `refined-azdo` folder in your home folder. You can read what it does in [install.sh](install.sh) and [install.ps1](install.ps1).
 
-To download it by hand, get `azdo-browser-extension-<version>-chrome.zip` from the [latest release](https://github.com/cmglezpdev/azdo-browser-extension/releases/latest) and unzip it into a folder. Do not use **Source code (zip)**, because it holds the repository and not the built extension.
+To download it by hand, get `azdo-browser-extension-<version>-chrome.zip` from the [latest release](https://github.com/cmglezpdev/refined-azdo/releases/latest) and unzip it into a folder. Do not use **Source code (zip)**, because it holds the repository and not the built extension.
 
 ### 2. Add it to the browser
 
@@ -114,8 +114,8 @@ This is an early version. The browser tests run against live public Azure DevOps
 You need [Node.js](https://nodejs.org) and [pnpm](https://pnpm.io).
 
 ```sh
-git clone https://github.com/cmglezpdev/azdo-browser-extension.git
-cd azdo-browser-extension
+git clone https://github.com/cmglezpdev/refined-azdo.git
+cd refined-azdo
 pnpm install
 pnpm build
 ```

@@ -2,7 +2,7 @@
 # Installs or updates Refined AzDO in ~/refined-azdo, from the latest release.
 set -eu
 
-repo=https://github.com/cmglezpdev/azdo-browser-extension
+repo=https://github.com/cmglezpdev/refined-azdo
 # The browser gives an unpacked extension its ID from this path. In another folder its settings start empty.
 dir=$HOME/refined-azdo
 
