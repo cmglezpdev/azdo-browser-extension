@@ -11,23 +11,29 @@ export class AzdoError extends Error {
   }
 }
 
-const MAX_PARALLEL = 6
-let running = 0
-const queue: (() => void)[] = []
+type Lane = <T>(work: () => Promise<T>) => Promise<T>
 
-async function limited<T>(work: () => Promise<T>): Promise<T> {
-  if (running >= MAX_PARALLEL) await new Promise<void>((resolve) => queue.push(resolve))
-  running++
-  try {
-    return await work()
-  } finally {
-    running--
-    queue.shift()?.()
+function lane(maxParallel: number): Lane {
+  let running = 0
+  const queue: (() => void)[] = []
+  return async (work) => {
+    if (running >= maxParallel) await new Promise<void>((resolve) => queue.push(resolve))
+    running++
+    try {
+      return await work()
+    } finally {
+      running--
+      queue.shift()?.()
+    }
   }
 }
 
-async function request<T>(url: string, init: { method?: string; body?: unknown; accept?: string } = {}): Promise<T> {
-  return limited(async () => {
+const main = lane(6)
+/** For reads that grow with the number of open PRs. What the user waits for must not queue behind them. */
+const background = lane(6)
+
+async function request<T>(url: string, init: { method?: string; body?: unknown; accept?: string; lane?: Lane } = {}): Promise<T> {
+  return (init.lane ?? main)(async () => {
     const response = await fetch(url, {
       method: init.method ?? 'GET',
       credentials: 'same-origin',
@@ -174,20 +180,20 @@ const commitVersion = (name: string, commit: string) => ({
 })
 
 /** Commits in `head` that `base` does not have, newest first. */
-async function getCommitsBetween(repoRef: RepoRef, base: string, head: string, extra: Record<string, string> = {}): Promise<Commit[]> {
+async function getCommitsBetween(repoRef: RepoRef, base: string, head: string, extra: Record<string, string> = {}, lane = main): Promise<Commit[]> {
   const url = `${repoApi(repoRef)}/commits?${query({
     ...commitVersion('itemVersion', base),
     ...commitVersion('compareVersion', head),
     'searchCriteria.$top': 1000,
     ...extra,
   })}`
-  return (await request<{ value: RawCommit[] }>(url)).value.map(toCommit)
+  return (await request<{ value: RawCommit[] }>(url, { lane })).value.map(toCommit)
 }
 
 export async function getPrCommits(pr: PullRequest): Promise<PrCommits> {
   const [all, firstParent] = await Promise.all([
-    getCommitsBetween(pr.repoRef, pr.targetCommit, pr.sourceCommit),
-    getCommitsBetween(pr.repoRef, pr.targetCommit, pr.sourceCommit, { 'searchCriteria.historyMode': 'firstParent' }),
+    getCommitsBetween(pr.repoRef, pr.targetCommit, pr.sourceCommit, {}, background),
+    getCommitsBetween(pr.repoRef, pr.targetCommit, pr.sourceCommit, { 'searchCriteria.historyMode': 'firstParent' }, background),
   ])
   return {
     id: pr.id,

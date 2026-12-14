@@ -226,3 +226,43 @@ test('marks only the lines from the other PR in a mixed file', async ({ context,
   await expect(marked(152)).toBeVisible()
   await expect(marked(153)).toHaveCount(0)
 })
+
+test('reads the commits of an open PR once, and again when its branch moves', async ({ context, page }) => {
+  const prs = [rawPr(LIVE.prId, 'This one', HEAD), rawPr(OTHER_PR, 'Core models', FIRST)]
+  await mockOpenPrs(context, prs)
+  let reads = 0
+  await context.route(new RegExp(`/commits\\?.*compareVersion\\.version=(${FIRST}|${MAIN})`), async (route) => {
+    reads++
+    await route.fallback()
+  })
+  const tag = page.getByRole('navigation', { name: 'Merge order' })
+  await page.goto(PR_PAGE)
+  await expect(tag).toContainText('Core models')
+  expect(reads).toBe(2)
+  await page.reload()
+  await expect(tag).toContainText('Core models')
+  expect(reads).toBe(2)
+  prs[1] = rawPr(OTHER_PR, 'Core models', MAIN)
+  await mockOpenPrs(context, prs)
+  await page.reload()
+  await expect.poll(() => reads).toBe(4)
+})
+
+test('answers a click at once while it still reads the commits of 100 open PRs', async ({ context, page }) => {
+  const others = Array.from({ length: 99 }, (_, index) => rawPr(1000 + index, `Other ${index}`, String(index).padStart(40, '0')))
+  await mockOpenPrs(context, [rawPr(LIVE.prId, 'This one', HEAD), ...others])
+  let waiting = 0
+  await context.route(/\/commits\?.*compareVersion\.version=0/, async (route) => {
+    waiting++
+    await new Promise((resolve) => setTimeout(resolve, 400))
+    waiting--
+    await route.fulfill({ json: { value: [] } })
+  })
+  await openFile(page, '/README.md')
+  expect(waiting).toBeGreaterThan(0)
+  const start = Date.now()
+  await clickLine(side(page, 'modified'), 1)
+  await expect(note(page)).toContainText('copilot, ')
+  expect(Date.now() - start).toBeLessThan(2500)
+  expect(waiting).toBeGreaterThan(0)
+})

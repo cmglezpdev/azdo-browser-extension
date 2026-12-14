@@ -87,8 +87,14 @@ export function rawThread(author: string, content: string, over: Record<string, 
   }
 }
 
-/** Azure DevOps has no dark theme for anonymous visitors. This sets the variables its dark theme sets. */
+/** Switches the open page to the Dark theme of Azure DevOps, which anonymous visitors have no menu for. */
 export const useDarkTheme = (page: Page) =>
-  page.addStyleTag({
-    content: `body{--background-color:rgba(32,31,30,1);--text-primary-color:rgba(255,255,255,1);--text-secondary-color:rgba(255,255,255,.7);--callout-background-color:rgba(50,49,48,1);--communication-foreground:rgba(75,161,237,1);--palette-neutral-4:50,49,48;--palette-neutral-10:72,70,68}`,
+  page.evaluate(() => {
+    const element = document.querySelector('.bolt-page, .repos-pr-header, .repos-pr-list')!
+    const key = Object.keys(element).find((name) => /^__react(Fiber|InternalInstance)/.test(name))!
+    let fiber = (element as any)[key]
+    while (!fiber.memoizedProps?.pageContext && !fiber.stateNode?.context?.pageContext) fiber = fiber.return
+    const { pageContext } = fiber.memoizedProps?.pageContext ? fiber.memoizedProps : fiber.stateNode.context
+    const themes = pageContext.getService('IVssThemeService')
+    themes.applyTheme(themes.getTheme('ms.vss-web.vsts-theme-dark'))
   })

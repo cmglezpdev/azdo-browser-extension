@@ -14,7 +14,9 @@ A Chromium extension that improves the Azure DevOps pull request pages. WXT, Rea
 | --- | --- |
 | `src/domain/` | Pure logic with unit tests. No DOM, no fetch, no React. |
 | `src/azdo/client.ts` | Every Azure DevOps call. Parses raw JSON into domain types here and nowhere else. |
-| `src/azdo/queries.ts` | React Query hooks. The only cache. Two features that need the same data use the same hook. |
+| `src/azdo/history.ts` | Reads a file's history for blame, and follows it through moves. |
+| `src/azdo/commitCache.ts` | Keeps the commits of open PRs between page loads. |
+| `src/azdo/queries.ts` | React Query hooks. The only cache in memory. Two features that need the same data use the same hook. |
 | `src/app/` | Routing, settings, toasts, and `dom.tsx` with `useAnchors` and `Slot`. |
 | `src/bridge/` | The script in the page's own world, and the attributes and events it shares with the rest. |
 | `src/features/<name>/` | One folder per feature, with its own CSS file. |

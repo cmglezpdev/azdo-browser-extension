@@ -5,6 +5,7 @@ import type { Commit, PullRequest, RepoRef } from '@/domain/model'
 import { classifyFiles, type FileOwner } from '@/domain/ownership'
 import { buildStack, type Dependency, type PrCommits, type Stack } from '@/domain/stack'
 import * as azdo from './client'
+import { cachedPrCommits } from './commitCache'
 import { firstStep, readStep, type FileVersion } from './history'
 
 export type { FileVersion }
@@ -42,7 +43,7 @@ export const useActivePullRequests = (repoRef: RepoRef, enabled = true) =>
 
 const prCommitsQuery = (pr: PullRequest) => ({
   queryKey: ['pr-commits', pr.repoId, pr.id, pr.sourceCommit, pr.targetCommit],
-  queryFn: () => azdo.getPrCommits(pr),
+  queryFn: () => cachedPrCommits(pr, azdo.getPrCommits),
   ...FOREVER,
 })
 
