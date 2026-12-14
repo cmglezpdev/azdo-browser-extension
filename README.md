@@ -82,3 +82,7 @@ This is an early version. The browser tests run against live public Azure DevOps
 | `pnpm e2e` | Builds the extension and runs the browser tests. |
 
 See [AGENTS.md](AGENTS.md) for the layout and the rules of the code.
+
+## License
+
+[MIT](LICENSE)
