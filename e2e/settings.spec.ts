@@ -16,9 +16,11 @@ test('every setting shows its default, and a change is still there after a reloa
   await openSettings(context, page)
   const bots = page.getByLabel('Bot names')
   const active = page.getByRole('checkbox', { name: 'Show active comments first' })
+  const fold = page.getByRole('checkbox', { name: 'Fold resolved comments and pushes' })
   await expect(bots).toHaveValue('Cursor')
   await expect(page.getByRole('radio', { name: 'Only on my pull requests' })).toBeChecked()
   await expect(active).toBeChecked()
+  await expect(fold).toBeChecked()
   await expect(page.getByLabel('Test files')).toHaveValue(/\*\*\/\*\.test\.\*/)
 
   await bots.click()
@@ -27,6 +29,7 @@ test('every setting shows its default, and a change is still there after a reloa
   await expect(bots).toHaveValue('Cursor\nReview Bot \n')
   await page.getByRole('radio', { name: 'Off' }).check()
   await active.uncheck()
+  await fold.uncheck()
   await page.getByLabel('Test files').fill('**/*.check.ts')
   await saved(page)
 
@@ -34,6 +37,7 @@ test('every setting shows its default, and a change is still there after a reloa
   await expect(bots).toHaveValue('Cursor\nReview Bot')
   await expect(page.getByRole('radio', { name: 'Off' })).toBeChecked()
   await expect(active).not.toBeChecked()
+  await expect(fold).not.toBeChecked()
   await expect(page.getByLabel('Test files')).toHaveValue('**/*.check.ts')
   await page.getByRole('button', { name: 'Reset to defaults' }).click()
   await expect(page.getByLabel('Test files')).toHaveValue(/\*\*\/tests\/\*\*/)

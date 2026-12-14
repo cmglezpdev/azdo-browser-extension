@@ -26,6 +26,7 @@ export const test = base.extend<{ context: BrowserContext; page: Page }>({
       args: [`--disable-extensions-except=${extension}`, `--load-extension=${extension}`],
     })
     await use(context)
+    await context.unrouteAll({ behavior: 'ignoreErrors' })
     await context.close()
   },
   page: async ({ context }, use) => {
@@ -85,6 +86,88 @@ export function rawThread(author: string, content: string, over: Record<string, 
     ],
     ...over,
   }
+}
+
+const PAGE_STATUS = { active: 1, fixed: 2, wontFix: 3, closed: 4, byDesign: 5, pending: 6 }
+
+/** A thread as the page embeds it: numbers for words, and its own format for dates. */
+const toPageThread = (thread: ReturnType<typeof rawThread>) => ({
+  ...thread,
+  status: PAGE_STATUS[thread.status as keyof typeof PAGE_STATUS],
+  pullRequestThreadContext: thread.threadContext && {
+    iterationContext: { firstComparingIteration: 1, secondComparingIteration: 1 },
+    changeTrackingId: 1,
+  },
+  publishedDate: thread.comments[0]!.publishedDate,
+  lastUpdatedDate: thread.comments[0]!.publishedDate,
+  isDeleted: false,
+  comments: thread.comments.map((comment) => ({ ...comment, commentType: 1, parentCommentId: 0, usersLiked: [] })),
+})
+
+export interface MockPush {
+  /** The place of the thread that it is above. */
+  above: number
+  commits: string[]
+  hasMoreCommits?: boolean
+  /** 16 for a new target branch, 32 for resolved conflicts. */
+  reason?: number
+}
+
+/**
+ * Signs in on the live pull request and puts these threads and pushes at the top of its overview, newest first,
+ * above its own active threads and 2 pushes. The API knows only these threads. Returns the changes that the page
+ * makes to them.
+ */
+export async function mockFeed(context: BrowserContext, threads: ReturnType<typeof rawThread>[], pushes: MockPush[] = []): Promise<Captured[]> {
+  const newest = Date.parse('2026-12-11T10:00:00Z')
+  const commit = { commitId: 'f62afafbbe2c9ca1cf842cc77aea88d15b077092' }
+  const iterations = pushes
+    .map(({ above, commits, hasMoreCommits = false, reason = 0 }, index) => {
+      const date = `/Date(${newest - above * 60_000 + 30_000 - index * 1000})/`
+      const author = { name: 'Ana', email: null, date, imageUrl: null }
+      return {
+        id: 3 + pushes.length - index,
+        author: { id: 'ana', displayName: 'Ana' },
+        createdDate: date,
+        updatedDate: date,
+        sourceRefCommit: commit,
+        targetRefCommit: commit,
+        commonRefCommit: commit,
+        commits: commits.map((comment) => ({ ...commit, comment, author, committer: author })),
+        hasMoreCommits,
+        reason,
+        oldTargetRefName: 'refs/heads/old',
+        newTargetRefName: 'refs/heads/new',
+        push: { pushId: 1 },
+      }
+    })
+    .reverse()
+  const pageIterations = iterations.map((iteration) => `,${JSON.stringify(iteration).replace(/\/Date\((\d+)\)\//g, '\\/Date($1)\\/')}`).join('')
+  threads.forEach((thread, index) => thread.comments.forEach((comment) => (comment.publishedDate = new Date(newest - index * 60_000).toISOString())))
+  await signInAs(context, LIST_USER, 'Me')
+  const patch = (text: string) =>
+    text
+      .replace('"ms.vss-web.user-claims-data":{', '"ms.vss-web.user-claims-data":{"member":true,')
+      .replace('"isAnonymous":true', '"isAnonymous":false')
+      .replace(/("repoV2\/[^"]*":)\d+/g, '$132766')
+      .replace(/"iterations":\[.*?"push":\{"pushId":\d+\}\}(?=\])/s, (native) => native + pageIterations)
+      .replace('"discussionThreads":[', () => {
+        const json = JSON.stringify(threads.map(toPageThread)).replace(/</g, '\\u003c')
+        return `"discussionThreads":[${json.slice(1, -1).replace(/"(\d{4}-\d\d-\d\dT[\d:.]+Z)"/g, (_, date: string) => `"\\/Date(${Date.parse(date)})\\/"`)},`
+      })
+  for (const url of [/_git\/repo-demo-02\/pullrequest\/6/, /HierarchyQuery/]) {
+    await context.route(url, async (route) => {
+      const response = await route.fetch()
+      await route.fulfill({ response, body: patch(await response.text()) })
+    })
+  }
+  await mockJson(context, /pullRequests\/6\/threads\?/, () => ({ value: threads }))
+  return mockJson(context, /pullRequests\/6\/threads\/\d+$/, ({ url, body }: Captured) => {
+    const thread = threads.find(({ id }) => url.endsWith(`/threads/${id}`))!
+    const { status } = body as { status: number }
+    thread.status = Object.keys(PAGE_STATUS)[status - 1]!
+    return { ...toPageThread(thread), comments: [] }
+  })
 }
 
 export interface ListedPr {

@@ -2,6 +2,10 @@ import type { Person, Thread } from './model'
 
 export const isOpen = (thread: Thread) => thread.status === 'active' || thread.status === 'pending'
 
+/** The names of everyone who wrote in these threads, by lower-case user id, as `excerpt` needs them. */
+export const authorNames = (threads: Thread[]): ReadonlyMap<string, string> =>
+  new Map(threads.flatMap((thread) => thread.comments).map(({ author }) => [author.id.toLowerCase(), author.name]))
+
 export type AuthorKind = 'me' | 'bot' | 'person'
 
 export interface AuthorGroup {

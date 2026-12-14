@@ -10,7 +10,12 @@ test('reads the repo, PR, tab and file from a PR URL', () => {
     prId: 42,
     tab: 'files',
     filePath: '/src/a.cs',
+    threadId: null,
   })
+})
+
+test('reads the comment that a link names', () => {
+  expect(parseRoute('https://dev.azure.com/acme/Shop%20App/_git/web/pullrequest/42?discussionId=7')).toMatchObject({ tab: 'overview', threadId: 7 })
 })
 
 test('opens on the overview tab when the URL names none', () => {
