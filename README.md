@@ -52,36 +52,53 @@ Every feature is on at first. You can turn each one off in the [settings](#setti
 
 ## Install
 
-The extension is not in the Chrome Web Store. Install it from the zip of a release, or build it yourself.
+The extension is not in the Chrome Web Store. Each release has a zip with the built extension, so you do not need Node.js or a copy of this repository. To change the code, see [Contributing](#contributing).
 
-### From a release
+### 1. Download the extension
 
-1. Download `azdo-browser-extension-<version>-chrome.zip` from the [latest release](https://github.com/cmglezpdev/azdo-browser-extension/releases/latest).
-2. Unzip it into a folder that you keep. The browser loads the extension from there every time it starts.
-3. Open `brave://extensions`, `chrome://extensions` or `edge://extensions`, and turn on **Developer mode**.
-4. Click **Load unpacked** and choose that folder.
-5. Click the extension's icon to open its settings.
-
-To update, replace the contents of the same folder with the contents of the new zip. Click the reload arrow on the extension's card, then reload the Azure DevOps tab.
-
-Keep the same folder, because the browser gives an unpacked extension its ID from the folder's path. In another folder the extension gets a new ID and starts with empty settings.
-
-### From source
-
-You need [Node.js](https://nodejs.org) and [pnpm](https://pnpm.io).
+On macOS or Linux, run this command in a terminal. It needs `curl` and `unzip`.
 
 ```sh
-git clone https://github.com/cmglezpdev/azdo-browser-extension.git
-cd azdo-browser-extension
-pnpm install
-pnpm build
+url=$(curl -fsSL https://api.github.com/repos/cmglezpdev/azdo-browser-extension/releases/latest | grep -o 'https://[^"]*-chrome\.zip') &&
+  curl -fsSL "$url" -o /tmp/refined-azdo.zip &&
+  unzip -tqq /tmp/refined-azdo.zip &&
+  rm -rf ~/refined-azdo &&
+  unzip -q /tmp/refined-azdo.zip -d ~/refined-azdo
 ```
 
-1. Open `brave://extensions`, `chrome://extensions` or `edge://extensions`, and turn on **Developer mode**.
-2. Click **Load unpacked** and choose `.output/chrome-mv3`. In the macOS file dialog, press `Cmd+Shift+.` to see hidden folders.
+On Windows, run this command in PowerShell:
+
+```powershell
+& {
+  $ErrorActionPreference = 'Stop'
+  $dir = Join-Path $HOME 'refined-azdo'
+  $zip = Join-Path ([IO.Path]::GetTempPath()) 'refined-azdo.zip'
+  $release = Invoke-RestMethod https://api.github.com/repos/cmglezpdev/azdo-browser-extension/releases/latest
+  $asset = $release.assets | Where-Object name -like '*-chrome.zip'
+  Invoke-RestMethod $asset.browser_download_url -OutFile $zip
+  if (Test-Path $dir) { Remove-Item $dir -Recurse -Force }
+  Expand-Archive $zip $dir
+}
+```
+
+Both commands put the latest release in a `refined-azdo` folder in your home folder. If the folder exists, they replace it.
+
+To download it by hand, get `azdo-browser-extension-<version>-chrome.zip` from the [latest release](https://github.com/cmglezpdev/azdo-browser-extension/releases/latest) and unzip it into a folder. Do not use **Source code (zip)**, because it holds the repository and not the built extension.
+
+### 2. Add it to the browser
+
+1. Open `chrome://extensions`, `brave://extensions` or `edge://extensions`, and turn on **Developer mode**.
+2. Click **Load unpacked** and choose the `refined-azdo` folder.
 3. Click the extension's icon to open its settings.
 
-After a new build, click the reload arrow on the extension's card, then reload the Azure DevOps tab.
+Keep the folder. The browser loads the extension from there every time it starts.
+
+### Update
+
+1. Run the same command again. If you downloaded the zip by hand, replace the contents of the folder with the contents of the new zip.
+2. Click the reload arrow on the extension's card, then reload the Azure DevOps tab.
+
+Use the same folder each time, because the browser gives an unpacked extension its ID from the folder's path. In another folder the extension gets a new ID and starts with empty settings.
 
 ## Settings
 
@@ -103,17 +120,40 @@ The **Waiting on** section writes nothing to the pull request. What you hide the
 
 This is an early version. The browser tests run against live public Azure DevOps projects with nobody signed in. Actions that need an account, such as closing a comment or changing the target branch, are tested with simulated responses.
 
-## Development
+## Contributing
+
+### Build from source
+
+You need [Node.js](https://nodejs.org) and [pnpm](https://pnpm.io).
+
+```sh
+git clone https://github.com/cmglezpdev/azdo-browser-extension.git
+cd azdo-browser-extension
+pnpm install
+pnpm build
+```
+
+Add the build to the browser as in [Install](#2-add-it-to-the-browser), but choose the `.output/chrome-mv3` folder. In the macOS file dialog, press `Cmd+Shift+.` to see hidden folders. After a new build, click the reload arrow on the extension's card, then reload the Azure DevOps tab.
+
+While you work, use `pnpm dev` instead. It starts a browser with the extension and reloads it on change.
+
+### Commands
 
 | Command | What it does |
 | --- | --- |
 | `pnpm dev` | Starts a browser with the extension and reloads it on change. |
+| `pnpm build` | Builds the extension in `.output/chrome-mv3`. |
 | `pnpm typecheck` | Checks the types. |
 | `pnpm test` | Runs the unit tests. |
 | `pnpm e2e` | Builds the extension and runs the browser tests. |
 | `pnpm zip` | Builds the same zip as a release, in `.output`. |
 
 See [AGENTS.md](AGENTS.md) for the layout and the rules of the code.
+
+### Open a pull request
+
+1. Run `pnpm typecheck`, `pnpm test` and `pnpm e2e`. CI does not run the browser tests. Before your first `pnpm e2e`, run `pnpm exec playwright install chromium`.
+2. Start the pull request's title with one of the prefixes in [Releases](#releases). If the pull request has only one commit, give that commit the same prefix, because GitHub then uses its subject for the commit on `main`.
 
 ### Releases
 
