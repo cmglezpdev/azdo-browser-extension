@@ -25,7 +25,7 @@ It is not affiliated with Microsoft.
 | **Change the target branch** | Search for a branch and confirm, without leaving the header. |
 | **Close bot summaries** | Closes a review bot's "has reviewed your changes" and summary comments, with an undo. It never closes a finding, and never closes again what you reopened. By default it acts only on pull requests you created. |
 | **Merge order** | Shows the open pull requests tied to this one, in the order to merge them. It says how each one is tied to yours and how many commits you are behind. |
-| **Waiting on** | A section in the sidebar lists the pull requests that this one waits on, with their live status, also when they are in another organization. Add one with its link or with `!123`, or pick one that the description or a comment links to. |
+| **Waiting on** | A section in the sidebar lists the pull requests that this one waits on, with their live status, also when they are in another organization. A pull request that its author links to, in the description or in a comment, is in the list by itself, and leaves it when the link goes. Add any other one with its link or with `!123`. One that you remove stays out. |
 | **Prompt for a failing build** | **Copy prompt** copies the errors of the failing build, ready to paste into a coding agent. |
 | **Prompt for the comments** | Copies every active comment from other people with its file, line, replies and link. Each open comment also has its own copy button. |
 | **Prompt for the conflicts** | Copies the files in conflict and what each branch did to them. |
@@ -78,7 +78,7 @@ After a new build, click the reload arrow on the extension's card, then reload t
 
 The extension talks only to Azure DevOps, with the session of your browser. It has no server and no tracking. Your settings are in the browser's own sync storage.
 
-The pull requests under **Waiting on** are saved in a comment on the pull request, so everybody who can read it sees them. The comment holds their repository names, numbers and links, never their titles. When one of them is in another organization, the extension reads it from there, with your sign-in to that organization.
+What you add to **Waiting on** or remove from it is saved in a comment on the pull request, so everybody who can read it sees it. A pull request that is linked but removed is crossed out there. The comment holds their repository names, numbers and links, never their titles. When one of them is in another organization, the extension reads it from there, with your sign-in to that organization.
 
 ## Status
 

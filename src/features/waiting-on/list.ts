@@ -1,5 +1,5 @@
 import { parseRoute, prUrl } from '@/app/route'
-import type { RepoRef, Thread } from '@/domain/model'
+import type { PullRequest, RepoRef, Thread } from '@/domain/model'
 
 export interface PrLink {
   /** `orgUrl` is always `https://dev.azure.com/<organization>`. */
@@ -55,12 +55,25 @@ export function parseInput(text: string, repoRef: RepoRef): PrLink | null {
 const MARKER = '<!-- azx:waiting-on -->'
 const NOTHING = 'Nothing right now.'
 
-const entryOf = (line: string): PrLink | undefined => (/^\s*[-*+]\s/.test(line) ? findLinks(line)[0] : undefined)
+interface Entry {
+  link: PrLink
+  /** A crossed out entry keeps a pull request out of the list while the description or a comment still links to it. */
+  crossedOut: boolean
+}
+
+function entryOf(line: string): Entry | undefined {
+  const bullet = /^\s*[-*+]\s+(~~)?/.exec(line)
+  const link = bullet ? findLinks(line)[0] : undefined
+  return link && { link, crossedOut: bullet![1] !== undefined }
+}
 
 const isEntryOf = (line: string, link: PrLink) => {
   const entry = entryOf(line)
-  return entry !== undefined && linkKey(entry) === linkKey(link)
+  return entry !== undefined && linkKey(entry.link) === linkKey(link)
 }
+
+const crossOutLine = (line: string) => (entryOf(line)!.crossedOut ? line : line.replace(/^(\s*[-*+]\s+)(.*\S)/, '$1~~$2~~'))
+const restoreLine = (line: string) => (entryOf(line)!.crossedOut ? line.replace(/^(\s*[-*+]\s+)~~(.*?)~~/, '$1$2') : line)
 
 export interface OwnList {
   threadId: number
@@ -76,47 +89,69 @@ export const ownLists = (threads: Thread[], meId: string): OwnList[] =>
     .filter((thread) => isList(thread) && thread.comments[0].author.id === meId)
     .map(({ id, comments: [{ id: commentId, text }] }) => ({ threadId: id, commentId, text }))
 
-export interface ListEntry {
-  link: PrLink
-  /** True when it is in the viewer's own comment. Azure DevOps lets only the author edit a comment. */
-  own: boolean
+/** The pull requests that its author links to, in the description or in a comment. */
+function findLinked(pr: PullRequest, threads: Thread[]): PrLink[] {
+  const comments = threads.filter((thread) => !isList(thread)).flatMap((thread) => thread.comments)
+  const texts = [pr.description, ...comments.filter(({ author }) => author.id === pr.author.id).map(({ text }) => text)]
+  const self = linkKey(toLink(pr.repoRef, pr.id))
+  return findLinks(texts.join('\n')).filter((link) => linkKey(link) !== self)
 }
 
-export function readList(threads: Thread[], meId: string | null): ListEntry[] {
+export interface ListEntry {
+  link: PrLink
+  /** True when the author links to it, so that taking its line away is not enough to remove it. */
+  linked: boolean
+  /** False when it is in the comment of somebody else. Azure DevOps lets only the author edit a comment. */
+  removable: boolean
+}
+
+export function readList(pr: PullRequest, threads: Thread[], meId: string | null): ListEntry[] {
+  const linked = new Map(findLinked(pr, threads).map((link) => [linkKey(link), link]))
   const entries = new Map<string, ListEntry>()
+  const crossedOut = new Set<string>()
   for (const [{ author, text }] of threads.filter(isList).map((thread) => thread.comments)) {
     for (const line of text.split('\n')) {
-      const link = entryOf(line)
-      if (!link) continue
-      const known = entries.get(linkKey(link))
-      entries.set(linkKey(link), { link: known?.link ?? link, own: known?.own || author.id === meId })
+      const entry = entryOf(line)
+      if (!entry) continue
+      const key = linkKey(entry.link)
+      if (entry.crossedOut) crossedOut.add(key)
+      else entries.set(key, { link: entry.link, linked: linked.has(key), removable: entries.get(key)?.removable || author.id === meId })
     }
+  }
+  for (const [key, link] of linked) {
+    if (!entries.has(key) && !crossedOut.has(key)) entries.set(key, { link, linked: true, removable: true })
   }
   return [...entries.values()]
 }
 
-export const hasLink = (text: string, link: PrLink) => text.split('\n').some((line) => isEntryOf(line, link))
+export const hasLink = (text: string, link: PrLink) => text.split('\n').some((line) => isEntryOf(line, link) && !entryOf(line)!.crossedOut)
 
 const toLine = ({ repoRef, prId }: PrLink) => `- [${repoRef.repo} !${prId}](${prUrl(repoRef, prId)})`
 
-export function addLink(text: string | null, link: PrLink): string {
-  if (text === null) return ['**Waiting on**', '', toLine(link), '', MARKER].join('\n')
-  if (hasLink(text, link)) return text
+/** Changes the line of `link` with `change`, or puts in a new line with that change. */
+function editLine(text: string | null, link: PrLink, change: (line: string) => string): string {
+  const added = change(toLine(link))
+  if (text === null) return ['**Waiting on**', '', added, '', MARKER].join('\n')
   const lines = text.split('\n')
+  if (lines.some((line) => isEntryOf(line, link))) return lines.map((line) => (isEntryOf(line, link) ? change(line) : line)).join('\n')
   const last = lines.findLastIndex(entryOf)
   const nothing = lines.findIndex((line) => line.trim() === NOTHING)
   if (last >= 0) {
     // A note can go on in the indented lines under its entry.
     let at = last + 1
     while (/^\s+\S/.test(lines[at] ?? '')) at++
-    lines.splice(at, 0, toLine(link))
+    lines.splice(at, 0, added)
   } else if (nothing >= 0) {
-    lines[nothing] = toLine(link)
+    lines[nothing] = added
   } else {
-    lines.splice(lines.findIndex((line) => line.includes(MARKER)), 0, '', toLine(link), '')
+    lines.splice(lines.findIndex((line) => line.includes(MARKER)), 0, '', added, '')
   }
   return lines.join('\n')
 }
+
+export const addLink = (text: string | null, link: PrLink) => editLine(text, link, restoreLine)
+
+export const crossOutLink = (text: string | null, link: PrLink) => editLine(text, link, crossOutLine)
 
 export function removeLink(text: string, link: PrLink): string {
   if (!hasLink(text, link)) return text

@@ -28,7 +28,7 @@ export function WaitingOn({ route: { repoRef, prId } }: { route: PrRoute }) {
   const { data: pr } = usePullRequest(repoRef, prId)
   const { data: threads } = useThreads(repoRef, prId)
   const me = useMe(repoRef.orgUrl)
-  const entries = readList(threads ?? [], me.data?.id ?? null)
+  const entries = pr && threads ? readList(pr, threads, me.data?.id ?? null) : []
   const refs = entries.map(({ link }) => ({ repoRef: repoRefFrom(repoRef.orgUrl, link), prId: link.prId }))
   const states = usePrStates(refs)
   const remove = useRemove()
@@ -40,11 +40,16 @@ export function WaitingOn({ route: { repoRef, prId } }: { route: PrRoute }) {
 
   const items = entries.map((entry, index): Item => ({ ...entry, repoRef: refs[index]!.repoRef, state: states[index]! }))
   const groups = ORDER.map((name) => ({ name, items: items.filter(({ state }) => groupOf(state) === name) })).filter((group) => group.items.length > 0)
-  const toRow = ({ link, own, ...row }: Item) => (
-    <PrRow key={linkKey(link)} prId={link.prId} {...row}>
-      {target && own && <IconButton icon="Cancel" label={`Remove !${link.prId} from the list`} onClick={() => void remove(target, link, root.current!)} />}
-    </PrRow>
-  )
+  const toRow = ({ repoRef, state, ...entry }: Item) => {
+    const { link, removable } = entry
+    return (
+      <PrRow key={linkKey(link)} prId={link.prId} repoRef={repoRef} state={state}>
+        {target && removable && (
+          <IconButton icon="Cancel" label={`Remove !${link.prId} from the list`} onClick={() => void remove(target, entry, root.current!)} />
+        )}
+      </PrRow>
+    )
+  }
   const merged = groups.find(({ name }) => name === 'merged')?.items ?? []
   const others = groups.flatMap((group) => (group.name === 'merged' ? [] : group.items))
 
@@ -77,10 +82,11 @@ export function WaitingOn({ route: { repoRef, prId } }: { route: PrRoute }) {
 
 function useRemove() {
   const toast = useToast()
-  return async (target: Target, link: ListEntry['link'], root: HTMLElement) => {
+  return async (target: Target, entry: ListEntry, root: HTMLElement) => {
+    const { link } = entry
     const refresh = () => queryClient.invalidateQueries({ queryKey: keys.threads(target.repoRef, target.prId) })
     try {
-      const undo = await removeFromList(target, link)
+      const undo = await removeFromList(target, entry)
       focusNeighbor(root)
       void refresh()
       if (!undo) return
@@ -88,7 +94,7 @@ function useRemove() {
         undo()
           .catch((error: Error) => toast({ text: `Could not undo: ${error.message}` }))
           .finally(refresh)
-      toast({ text: `Removed !${link.prId} from your list`, action: { label: 'Undo', run: () => void runUndo() } })
+      toast({ text: `Removed !${link.prId} from the list`, action: { label: 'Undo', run: () => void runUndo() } })
     } catch (error) {
       toast({ text: `Could not remove !${link.prId}: ${(error as Error).message}` })
     }

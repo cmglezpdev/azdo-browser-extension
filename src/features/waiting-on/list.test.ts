@@ -1,6 +1,6 @@
 import { expect, test } from 'vitest'
-import type { Thread } from '@/domain/model'
-import { addLink, findLinks, linkKey, parseInput, readList, removeLink, repoRefFrom, toLink, type PrLink } from './list'
+import type { PullRequest, Thread } from '@/domain/model'
+import { addLink, crossOutLink, findLinks, linkKey, parseInput, readList, removeLink, repoRefFrom, toLink, type PrLink } from './list'
 
 const repoRef = { orgUrl: 'https://dev.azure.com/acme', project: 'Shop App', repo: 'web' }
 const web = (prId: number): PrLink => ({ repoRef, prId })
@@ -106,23 +106,60 @@ Ask ${url(51)} first.
   expect(addLink(onlyNote, web(42))).toBe(`Ask first.\n\n- [web !42](${url(42)})\n\n<!-- azx:waiting-on -->`)
 })
 
+const CROSSED = `**Waiting on**
+
+- ~~[web !42](${url(42)})~~
+
+<!-- azx:waiting-on -->`
+
+test('crosses out one line, and adds it back', () => {
+  expect(crossOutLink(null, web(42))).toBe(CROSSED)
+  expect(crossOutLink(ONE, web(42))).toBe(CROSSED)
+  expect(crossOutLink(NONE, web(42))).toBe(CROSSED)
+  expect(crossOutLink(CROSSED, web(42))).toBe(CROSSED)
+  expect(crossOutLink(ONE, web(43))).toBe(TWO.replace(`[web !43](${url(43)})`, '~~$&~~'))
+  expect(addLink(CROSSED, web(42))).toBe(ONE)
+  const noted = ONE.replace(/\)$/m, ') needs a release')
+  expect(addLink(crossOutLink(noted, web(42)), web(42))).toBe(noted)
+})
+
 let nextId = 1
 const comment = (author: string, text: string) => ({ id: nextId++, author: { id: author, name: author, avatarUrl: null }, text, date: '' })
 const thread = (...comments: Thread['comments']): Thread => ({ id: nextId++, status: 'closed', file: null, comments })
 
-test("joins everybody's lists, and knows which entries are the viewer's", () => {
+const pr = (description = '') => ({ id: 1, repoRef, description, author: { id: 'me' } }) as PullRequest
+
+test("joins everybody's lists, and knows which entries the viewer can remove", () => {
   const threads = [
     thread(comment('ana', TWO)),
     thread(comment('me', ONE)),
     thread(comment('ana', `Blocked by ${url(60)}`)),
-    thread(comment('ana', 'Ready?'), comment('me', addLink(null, web(61)))),
+    thread(comment('me', 'Ready?'), comment('ana', addLink(null, web(61)))),
   ]
-  const read = (meId: string | null) => readList(threads, meId).map(({ link, own }) => [link.prId, own])
+  const read = (meId: string | null) => readList(pr(), threads, meId).map(({ link, removable }) => [link.prId, removable])
   expect(read('me')).toEqual([[42, true], [43, false]])
   expect(read(null)).toEqual([[42, false], [43, false]])
 })
 
 test('a link in a note is not an entry', () => {
   const text = `- [web !42](${url(42)}) after ${url(50)}\n\nSee ${url(51)}\n<!-- azx:waiting-on -->`
-  expect(readList([thread(comment('me', text))], 'me')).toEqual([{ link: web(42), own: true }])
+  expect(readList(pr(), [thread(comment('me', text))], 'me')).toEqual([{ link: web(42), linked: false, removable: true }])
+})
+
+test('takes the links of the author from the description and the comments', () => {
+  const description = `Part of ${url(1)}. Needs ${url(70)} and ${url(42)}.`
+  const threads = [thread(comment('ana', `Like ${url(60)}`), comment('me', `No, after ${url(71)}`)), thread(comment('ana', ONE))]
+  expect(readList(pr(description), threads, 'me')).toEqual([
+    { link: web(42), linked: true, removable: false },
+    { link: web(70), linked: true, removable: true },
+    { link: web(71), linked: true, removable: true },
+  ])
+})
+
+test('a linked pull request stays out of the list once it is crossed out, until somebody adds it', () => {
+  const ids = (...texts: string[]) => readList(pr(url(42)), texts.map((text) => thread(comment('me', text))), 'me').map(({ link }) => link.prId)
+  expect(ids()).toEqual([42])
+  expect(ids(CROSSED)).toEqual([])
+  expect(ids(addLink(CROSSED, web(43)))).toEqual([43])
+  expect(ids(CROSSED, ONE)).toEqual([42])
 })

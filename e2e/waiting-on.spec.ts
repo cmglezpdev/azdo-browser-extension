@@ -50,6 +50,11 @@ async function signOutOfConsultations(context: BrowserContext): Promise<() => Pr
   return () => worker.evaluate(() => void ((globalThis as any).fetch = (globalThis as any).realFetch))
 }
 
+async function mockPr(context: BrowserContext, over: object) {
+  const live = (await (await context.request.get(`${LIVE.repo.replace('_git', '_apis/git/repositories')}/pullRequests/6?api-version=7.1`)).json()) as object
+  await mockJson(context, /pullRequests\/6\?/, () => ({ ...live, ...over }))
+}
+
 const panel = (page: Page) => page.locator('.azx-waiting')
 const rows = (page: Page) => panel(page).getByRole('listitem')
 const summary = (page: Page) => panel(page).locator('.azx-waiting-count')
@@ -195,7 +200,7 @@ test('removes with an undo, and keeps the notes that somebody typed', async ({ c
   const remove = (id: number) => panel(page).getByRole('button', { name: `Remove !${id} from the list` })
   await remove(38).focus()
   await page.keyboard.press('Enter')
-  await expect(page.getByText('Removed !38 from your list')).toBeVisible()
+  await expect(page.getByText('Removed !38 from the list')).toBeVisible()
   await expect(rows(page)).toHaveText([/^!1 /])
   await expect(remove(1)).toBeFocused()
   expect(writes).toEqual([updated(501, listOf(ABANDONED, '', 'Ask before Friday.'))])
@@ -265,9 +270,48 @@ test('a visitor reads the list but cannot change it, and sees no section when it
 test('the list of a completed pull request is read-only', async ({ context, page }) => {
   await signInAs(context, ME)
   await serveThreads(context, [rawThread(ME, listOf(OPEN))])
-  const live = (await (await context.request.get(`${LIVE.repo.replace('_git', '_apis/git/repositories')}/pullRequests/6?api-version=7.1`)).json()) as object
-  await mockJson(context, /pullRequests\/6\?/, { ...live, status: 'completed' })
+  await mockPr(context, { status: 'completed' })
   await page.goto(PR)
   await expect(rows(page)).toHaveText([/^!38 /])
   await expect(panel(page).getByRole('button')).toHaveCount(0)
+})
+
+test('lists what the author links to, without a write, and keeps out what the user removed', async ({ context, page }) => {
+  await signInAs(context, ME)
+  const { writes } = await serveThreads(context, [rawThread(ME, `Also after ${HUE}/39`), rawThread('Ana', `Like ${LIVE.repo}/pullrequest/7`)])
+  const pr = { description: `Goes after [the route one](${HUE}/38) and https://dev.azure.com/oocx/test/_git/test/pullrequest/1` }
+  await mockPr(context, pr)
+  await page.goto(PR)
+  await expect(summary(page)).toHaveText('1 open, 1 abandoned, 1 merged')
+  await expect(rows(page)).toHaveText([/^!38 /, /^!1 /])
+  expect(writes).toEqual([])
+
+  const remove = panel(page).getByRole('button', { name: 'Remove !38 from the list' })
+  await remove.click()
+  await expect(rows(page)).toHaveText([/^!1 /])
+  const crossedOut = OPEN.replace(/\[.*/, '~~$&~~')
+  expect(writes).toEqual([created(listOf(crossedOut))])
+  await page.getByRole('button', { name: 'Undo' }).click()
+  await expect(rows(page)).toHaveText([/^!38 /, /^!1 /])
+  await remove.click()
+  await expect(rows(page)).toHaveText([/^!1 /])
+
+  await page.reload()
+  await expect(rows(page)).toHaveText([/^!1 /])
+  await plus(page).click()
+  await expect(popover(page).getByRole('listitem')).toHaveText([/^!38 /, /^!7 /])
+  await popover(page).getByRole('button', { name: 'Add !38 to the list' }).click()
+  await expect(rows(page)).toHaveText([/^!38 /, /^!1 /])
+})
+
+test('follows the description when a link is taken out of it', async ({ context, page }) => {
+  await serveThreads(context, [])
+  const pr = { description: `After ${HUE}/38 and https://dev.azure.com/oocx/test/_git/test/pullrequest/1` }
+  await mockPr(context, pr)
+  await page.goto(PR)
+  await expect(rows(page)).toHaveText([/^!38 /, /^!1 /])
+  await expect(panel(page).getByRole('button')).toHaveCount(0)
+  pr.description = `After ${HUE}/38`
+  await page.reload()
+  await expect(rows(page)).toHaveText([/^!38 /])
 })
