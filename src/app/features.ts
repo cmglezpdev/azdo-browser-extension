@@ -29,6 +29,7 @@ const GROUPS = [
       { key: 'changeTarget', label: 'Change the target branch', hint: 'Search for a branch and confirm, without leaving the header.' },
       { key: 'mergeOrder', label: 'Merge order', hint: 'Shows the open pull requests tied to this one, in the order to merge them.' },
       { key: 'waitingOn', label: 'Waiting on', hint: 'A section in the sidebar with the live status of the pull requests that the author links to.' },
+      { key: 'workItemTime', label: 'Time on work items', hint: 'Each linked work item shows the time spent and the estimate, in place of its last update.' },
       { key: 'promptMenu', label: 'Prompt menu', hint: 'A Copy prompt button in the header, for a failing build, the open comments and the conflicts.' },
       { key: 'commentPrompts', label: 'Prompt for one comment', hint: 'A copy button on each open comment.' },
     ],

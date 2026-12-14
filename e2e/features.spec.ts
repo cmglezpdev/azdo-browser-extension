@@ -2,7 +2,7 @@ import type { BrowserContext, Locator, Page } from '@playwright/test'
 import { FEATURE_GROUPS, type FeatureKey } from '../src/app/features'
 import type { Settings } from '../src/app/settings'
 import { ATTR, CODE_EDITOR, FILE_VIEW, TREE_ROW } from '../src/bridge/protocol'
-import { expect, LIVE, mockJson, mockMergedPr, mockPrList, rawThread, saveSettings, signInAs, test, type ListedPr } from './harness'
+import { expect, LIVE, mockJson, mockMergedPr, mockPrList, mockWorkItems, rawThread, saveSettings, signInAs, test, type ListedPr } from './harness'
 
 const PR = `${LIVE.repo}/pullrequest/${LIVE.prId}`
 const FILES = `${PR}?_a=files`
@@ -63,6 +63,7 @@ const VISITS: Visit[] = [
     url: PR,
     mock: async (context) => {
       await mockMergedPr(context)
+      await mockWorkItems(context, { 4: { spent: 3.5, estimate: 8 } })
       await signInAs(context, LIVE.authorId)
     },
     native: (page) => page.locator('.activity-feed-list .repos-discussion-thread'),
@@ -71,6 +72,7 @@ const VISITS: Visit[] = [
       button(page, 'Change target branch'),
       page.getByRole('navigation', { name: 'Merge order' }),
       page.getByRole('list', { name: 'Waiting on' }).getByRole('link', { name: /^!7 / }),
+      page.locator('.azx-work-time').getByText('3.5h / 8h'),
       page.locator('.repos-pr-header').getByRole('button', { name: 'Copy prompt' }),
       page.locator('.repos-discussion-thread').getByRole('button', { name: 'Copy prompt' }),
     ],

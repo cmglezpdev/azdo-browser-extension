@@ -1,0 +1,3 @@
+.linked-wit-pr-details :has(> .azx-work-time) > .padding-right-8 { display: none; }
+
+.azx-work-time { white-space: nowrap; }

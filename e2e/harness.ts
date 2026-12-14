@@ -311,6 +311,25 @@ export async function mockMergedPr(context: BrowserContext) {
   )
 }
 
+export type MockTimes = Record<number, { spent?: number; estimate?: number } | null>
+
+/**
+ * Links these work items of the live project to the live pull request, with these times. A null one cannot be read.
+ * The page reads the rest of each work item itself. Change the object to change what the next call gets.
+ */
+export async function mockWorkItems(context: BrowserContext, times: MockTimes): Promise<Captured[]> {
+  await mockJson(context, /pullRequests\/6\/workitems/i, () => Object.keys(times).map((id) => ({ id, url: 'x' })))
+  return mockJson(context, /wit\/workitems\?.*api-version=7\.1/, () => ({
+    value: Object.entries(times).map(
+      ([id, time]) =>
+        time && {
+          id: Number(id),
+          fields: { 'Microsoft.VSTS.Scheduling.CompletedWork': time.spent, 'Microsoft.VSTS.Scheduling.OriginalEstimate': time.estimate },
+        },
+    ),
+  }))
+}
+
 /** Switches the open page to the Dark theme of Azure DevOps, which anonymous visitors have no menu for. */
 export const useDarkTheme = (page: Page) =>
   page.evaluate(() => {

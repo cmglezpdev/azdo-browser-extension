@@ -9,6 +9,7 @@ import { PrFilters } from '@/features/pr-filters/PrFilters'
 import { PrList } from '@/features/pr-list/PrList'
 import { PrPage } from '@/features/pr-page/PrPage'
 import { WaitingOn } from '@/features/waiting-on/WaitingOn'
+import { WorkItemTimes } from '@/features/work-items/WorkItemTimes'
 import { FoldedFeed } from '@/features/folded-feed/FoldedFeed'
 import { parseRoute, repoUrl, type Route } from './route'
 import { useSettings, type Settings } from './settings'
@@ -73,6 +74,11 @@ function Features({ route, settings }: { route: Route; settings: Settings }) {
           {route.tab === 'overview' && settings.waitingOn && (
             <Contained key={`waiting-${route.prId}`}>
               <WaitingOn route={route} />
+            </Contained>
+          )}
+          {route.tab === 'overview' && settings.workItemTime && (
+            <Contained key={`work-items-${route.prId}`}>
+              <WorkItemTimes route={route} />
             </Contained>
           )}
           {route.tab === 'overview' && settings.foldFeed && (
