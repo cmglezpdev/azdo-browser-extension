@@ -32,3 +32,5 @@ A Chromium extension that improves the pull request and file pages of Azure DevO
 - A write to Azure DevOps reads the current state first, sends only the difference, and is safe to run twice.
 - Automatic writes say what they did in a toast with an undo.
 - Comments explain why, only where the code cannot.
+- Commit subjects that start with `feat`, `fix` or `perf` go into the changelog, and the prefix decides the next version. Write them for people who use the extension.
+- Never edit the version in `package.json` or `CHANGELOG.md` by hand. The Release workflow writes both.
