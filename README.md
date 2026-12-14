@@ -56,32 +56,19 @@ The extension is not in the Chrome Web Store. Each release has a zip with the bu
 
 ### 1. Download the extension
 
-On macOS or Linux, run this command in a terminal. It needs `curl` and `unzip`.
+On macOS or Linux, run this command in a terminal:
 
 ```sh
-url=$(curl -fsSL https://api.github.com/repos/cmglezpdev/azdo-browser-extension/releases/latest | grep -o 'https://[^"]*-chrome\.zip') &&
-  curl -fsSL "$url" -o /tmp/refined-azdo.zip &&
-  unzip -tqq /tmp/refined-azdo.zip &&
-  rm -rf ~/refined-azdo &&
-  unzip -q /tmp/refined-azdo.zip -d ~/refined-azdo
+curl -fsSL https://raw.githubusercontent.com/cmglezpdev/azdo-browser-extension/main/install.sh | sh
 ```
 
 On Windows, run this command in PowerShell:
 
 ```powershell
-& {
-  $ErrorActionPreference = 'Stop'
-  $dir = Join-Path $HOME 'refined-azdo'
-  $zip = Join-Path ([IO.Path]::GetTempPath()) 'refined-azdo.zip'
-  $release = Invoke-RestMethod https://api.github.com/repos/cmglezpdev/azdo-browser-extension/releases/latest
-  $asset = $release.assets | Where-Object name -like '*-chrome.zip'
-  Invoke-RestMethod $asset.browser_download_url -OutFile $zip
-  if (Test-Path $dir) { Remove-Item $dir -Recurse -Force }
-  Expand-Archive $zip $dir
-}
+irm https://raw.githubusercontent.com/cmglezpdev/azdo-browser-extension/main/install.ps1 | iex
 ```
 
-Both commands put the latest release in a `refined-azdo` folder in your home folder. If the folder exists, they replace it.
+The command puts the latest release in a `refined-azdo` folder in your home folder. You can read what it does in [install.sh](install.sh) and [install.ps1](install.ps1).
 
 To download it by hand, get `azdo-browser-extension-<version>-chrome.zip` from the [latest release](https://github.com/cmglezpdev/azdo-browser-extension/releases/latest) and unzip it into a folder. Do not use **Source code (zip)**, because it holds the repository and not the built extension.
 
