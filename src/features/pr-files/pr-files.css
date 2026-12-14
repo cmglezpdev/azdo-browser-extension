@@ -1,0 +1,112 @@
+[data-azx-hidden] { display: none !important; }
+
+/* Toolbar */
+.azx-files-toolbar { display: inline-flex; align-items: stretch; gap: 8px; flex: none; }
+.azx-mode-switch { display: inline-flex; }
+.azx-mode-switch .bolt-button { margin: 0; font-weight: 400; }
+.azx-mode-switch .bolt-button:first-child { border-radius: 2px 0 0 2px; }
+.azx-mode-switch .bolt-button:last-child { border-radius: 0 2px 2px 0; }
+.azx-files-toolbar .bolt-button[aria-pressed='true'] {
+  background: var(--component-grid-selected-row-color, rgba(0, 120, 212, 0.15));
+  color: var(--communication-foreground);
+  font-weight: 600;
+}
+.azx-hide-toggle { display: inline-flex; align-items: center; gap: 8px; }
+.repos-compare-toolbar { container: azx-toolbar / inline-size; }
+@container azx-toolbar (max-width: 900px) {
+  .azx-hide-toggle-label { display: none; }
+}
+/* With two toggles the native buttons and the file name run out of room sooner. */
+@container azx-toolbar (max-width: 1350px) {
+  .azx-files-toolbar:has(.azx-hide-toggle + .azx-hide-toggle) .azx-hide-toggle-label { display: none; }
+}
+
+/* Tags on the native tree. The text comes from the attribute, so no node is added to rows that React owns. */
+[data-azx-tag]::after {
+  content: attr(data-azx-tag);
+  flex: none;
+  margin-left: 4px;
+  font-size: 12px;
+  color: var(--text-secondary-color);
+}
+[data-azx-tag-kind='theirs']::after {
+  padding: 1px 6px;
+  border-radius: 8px;
+  background: var(--component-grid-selected-row-color, rgba(0, 120, 212, 0.15));
+  color: var(--communication-foreground);
+}
+
+/* Our panes cover the native ones. Hidden, not removed, so they come back as they were. */
+.azx-repo-pane, .azx-file-viewer {
+  position: absolute;
+  inset: 0;
+  z-index: 60;
+  display: flex;
+  flex-direction: column;
+  background: var(--background-color, Canvas);
+  color: var(--text-primary-color, CanvasText);
+  font-size: 14px;
+}
+.vss-Splitter--pane-fixed:has(> .azx-repo-pane) > :not(.azx-repo-pane),
+.vss-Splitter--pane-flexible:has(> .azx-file-viewer) > :not(.azx-file-viewer) { visibility: hidden; }
+
+/* Repository tree */
+.azx-repo-pane { background: rgb(var(--palette-neutral-2, 248, 248, 248)); }
+.azx-repo-tree { display: flex; flex-direction: column; flex: 1; min-height: 0; }
+.azx-repo-search { position: relative; flex: none; padding: 12px 8px 8px; }
+.azx-repo-search .fabric-icon { position: absolute; left: 18px; top: 20px; color: var(--text-secondary-color); }
+.azx-repo-search input {
+  box-sizing: border-box;
+  width: 100%;
+  height: 32px;
+  padding: 0 8px 0 32px;
+  border: 1px solid var(--palette-black-alpha-20);
+  border-radius: 2px;
+  background: var(--background-color, Canvas);
+  color: inherit;
+  font: inherit;
+}
+.azx-repo-search input:focus { border-color: var(--communication-background); outline: none; }
+.azx-repo-search input::placeholder { color: var(--text-secondary-color); }
+.azx-virtual-list { flex: 1; min-height: 0; overflow: auto; }
+.azx-repo-row {
+  box-sizing: border-box;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  height: 32px;
+  padding-right: 12px;
+  cursor: pointer;
+  white-space: nowrap;
+}
+.azx-repo-row:hover { background: var(--palette-black-alpha-4); }
+.azx-repo-row.azx-active { background: var(--palette-black-alpha-8); }
+.azx-repo-row.azx-current { background: var(--component-grid-selected-row-color); box-shadow: inset 2px 0 var(--communication-background); }
+.azx-repo-row.azx-current.azx-active { outline: 1px solid var(--focus-border-color); outline-offset: -1px; }
+.azx-chevron { flex: none; width: 12px; }
+.azx-repo-name { overflow: hidden; text-overflow: ellipsis; }
+.azx-repo-folder { flex: 1 1 0; min-width: 48px; overflow: hidden; text-overflow: ellipsis; font-size: 12px; color: var(--text-secondary-color); }
+.azx-repo-row b { font-weight: 600; color: var(--communication-foreground); }
+.azx-changed-dot { flex: none; width: 6px; height: 6px; margin-left: auto; border-radius: 50%; background: var(--communication-background); }
+.azx-repo-note { padding: 12px 16px; color: var(--text-secondary-color); }
+.azx-repo-more { flex: none; padding: 8px 16px; border-top: 1px solid var(--border-subtle-color); font-size: 12px; }
+
+/* File viewer */
+.azx-file-viewer > section { display: flex; flex-direction: column; flex: 1; min-height: 0; }
+.azx-file-viewer header {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex: none;
+  height: 48px;
+  padding: 0 8px 0 16px;
+  border-bottom: 1px solid var(--border-subtle-color);
+}
+.azx-file-viewer h2 { display: flex; flex: 1; min-width: 0; margin: 0; font-size: 14px; font-weight: 400; white-space: nowrap; }
+.azx-file-folder { overflow: hidden; text-overflow: ellipsis; color: var(--text-secondary-color); }
+.azx-file-name { flex: none; font-weight: 600; }
+.azx-file-note { flex: none; margin: 0 8px; font-size: 12px; color: var(--text-secondary-color); }
+.azx-file-view { flex: 1; min-height: 0; overflow: hidden; }
+.azx-file-view > pre { box-sizing: border-box; height: 100%; margin: 0; padding: 4px 16px; overflow: auto; font: 12px/18px Menlo, Consolas, monospace; }
+.azx-file-message { display: flex; gap: 8px; padding: 24px 16px; color: var(--text-secondary-color); }
+.azx-file-message a { color: var(--communication-foreground); }

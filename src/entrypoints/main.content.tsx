@@ -9,12 +9,13 @@ export default defineContentScript({
     container.className = 'azx azx-root'
     document.body.append(container)
     const root = createRoot(container)
-    const render = () => root.render(<App href={location.href} />)
-    ctx.addEventListener(window, 'wxt:locationchange', render)
+    const render = (href: string) => root.render(<App href={href} />)
+    // The event comes before the page's URL changes, so `location.href` is still the old one here.
+    ctx.addEventListener(window, 'wxt:locationchange', ({ newUrl }) => render(newUrl.href))
     ctx.onInvalidated(() => {
       root.unmount()
       container.remove()
     })
-    render()
+    render(location.href)
   },
 })

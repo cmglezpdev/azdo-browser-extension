@@ -1,5 +1,5 @@
 import { closeFile, showFile } from './fileView'
-import { ATTR, DIFF_EDITOR, TREE_ROW, type Requests } from './protocol'
+import { ATTR, DIFF_EDITOR, FILE_CARD, TREE, TREE_ROW, type Requests } from './protocol'
 
 /* Runs in the page's world. Keep it small: everything that can live in the content script should. */
 
@@ -17,10 +17,49 @@ function* fibers(element: Element): Generator<Fiber> {
 
 function describeTreeRow(row: Element) {
   for (const { memoizedProps } of fibers(row)) {
-    const data = memoizedProps?.data as { path?: string; isFolder?: boolean } | undefined
+    const data = memoizedProps?.data as { path?: string; isFolder?: boolean; thread?: unknown } | undefined
     if (typeof data?.path !== 'string') continue
     setAttribute(row, ATTR.path, data.path)
     setAttribute(row, ATTR.isFolder, String(Boolean(data.isFolder)))
+    setAttribute(row, ATTR.isComment, String(Boolean(data.thread)))
+    return
+  }
+}
+
+function describeFileCard(card: Element) {
+  for (const { memoizedProps } of fibers(card)) {
+    const change = memoizedProps?.change as { path?: string } | undefined
+    if (typeof change?.path === 'string') return setAttribute(card, ATTR.path, change.path)
+  }
+}
+
+interface Changes {
+  changesByPath: Record<string, { path: string; isFolder: boolean }>
+}
+
+const listed = new WeakMap<Element, Changes>()
+
+function describeTree(tree: Element) {
+  for (const { stateNode } of fibers(tree)) {
+    const changes = (stateNode as { props?: { changes?: Partial<Changes> } } | null)?.props?.changes
+    if (!changes?.changesByPath) continue
+    if (listed.get(tree) === changes) return
+    listed.set(tree, changes as Changes)
+    const files = Object.values(changes.changesByPath).filter((change) => !change.isFolder)
+    return setAttribute(tree, ATTR.files, JSON.stringify(files.map((file) => file.path)))
+  }
+}
+
+interface ListComponent {
+  state: { virtualize?: boolean; rowCount: number }
+  setState(change: { virtualize: boolean; firstMaterialized: number; lastMaterialized: number }): void
+}
+
+function drawAllRows(tree: HTMLElement) {
+  for (const { stateNode } of fibers(tree)) {
+    const list = stateNode as ListComponent | null
+    if (typeof list?.state?.virtualize !== 'boolean') continue
+    if (list.state.virtualize) list.setState({ virtualize: false, firstMaterialized: 0, lastMaterialized: list.state.rowCount - 1 })
     return
   }
 }
@@ -50,7 +89,9 @@ const setAttribute = (element: Element, name: string, value: string) =>
   element.getAttribute(name) === value || element.setAttribute(name, value)
 
 function describePage() {
+  document.querySelectorAll(TREE).forEach(describeTree)
   document.querySelectorAll(TREE_ROW).forEach(describeTreeRow)
+  document.querySelectorAll(FILE_CARD).forEach(describeFileCard)
   document.querySelectorAll(DIFF_EDITOR).forEach(describeDiffEditor)
 }
 
@@ -74,6 +115,7 @@ function markLines(target: HTMLElement, { className, lines }: Requests['azx:mark
 
 export function startPageBridge() {
   on('azx:mark-lines', markLines)
+  on('azx:draw-all-rows', drawAllRows)
   on('azx:show-file', showFile)
   on('azx:close-file', closeFile)
   let scheduled = false

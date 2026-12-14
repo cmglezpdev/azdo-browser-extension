@@ -4,7 +4,7 @@ import { createPortal } from 'react-dom'
 const listeners = new Set<() => void>()
 let scheduled = false
 
-function onDomChange(listener: () => void): () => void {
+export function onDomChange(listener: () => void): () => void {
   if (listeners.size === 0) observer.observe(document.documentElement, OBSERVED)
   listeners.add(listener)
   return () => {
@@ -17,7 +17,7 @@ const OBSERVED: MutationObserverInit = {
   childList: true,
   subtree: true,
   attributes: true,
-  attributeFilter: ['href', 'data-azx-path', 'data-azx-commit'],
+  attributeFilter: ['href', 'data-azx-path', 'data-azx-files', 'data-azx-commit'],
 }
 
 const observer = new MutationObserver(() => {
