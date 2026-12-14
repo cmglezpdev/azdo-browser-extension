@@ -2,7 +2,6 @@ import { createThread, getThreads, updateComment } from '@/azdo/client'
 import type { RepoRef } from '@/domain/model'
 import { addLink, hasLink, ownLists, removeLink, type OwnList, type PrLink } from './list'
 
-/** The pull request whose list changes, and who changes it. */
 export interface Target {
   repoRef: RepoRef
   prId: number
@@ -25,7 +24,6 @@ async function add(target: Target, lists: OwnList[], link: PrLink): Promise<void
 
 export const addToList = (target: Target, link: PrLink) => withOwnLists(target, (lists) => add(target, lists, link))
 
-/** Returns the undo, or null when there was nothing to remove. */
 export const removeFromList = (target: Target, link: PrLink): Promise<(() => Promise<void>) | null> =>
   withOwnLists(target, async (lists) => {
     const changes = lists.filter(({ text }) => hasLink(text, link)).map((list) => ({ list, after: removeLink(list.text, link) }))

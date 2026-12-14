@@ -44,7 +44,6 @@ export type PrState =
   | { kind: 'loading' }
   | { kind: 'known'; pr: PullRequest }
   | { kind: 'signed-out' }
-  /** `status` is null when no answer came. */
   | { kind: 'failed'; status: number | null }
 
 function toPrState({ data, error }: { data?: PullRequest; error: Error | null }): PrState {
@@ -56,10 +55,6 @@ function toPrState({ data, error }: { data?: PullRequest; error: Error | null })
   return data ? { kind: 'known', pr: data } : { kind: 'loading' }
 }
 
-/**
- * The state of each of `prs`, in their order. They can be in any organization. Reads them again when the user
- * comes back to the tab, for example from a sign-in.
- */
 export function usePrStates(prs: { repoRef: RepoRef; prId: number }[]): PrState[] {
   const queries = prs.map(({ repoRef, prId }) => prQuery(repoRef, prId))
   const settled = useRef(new Map<string, PrState>())

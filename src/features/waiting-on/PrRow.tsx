@@ -53,7 +53,6 @@ export function PrRow({ repoRef, prId, state, children }: PrRowProps) {
   )
 }
 
-/** The classes are the colors of the Azure DevOps status icons. Null draws a dashed circle. */
 const ICONS: Record<Group, { color: string; sign: string | null }> = {
   open: { color: 'active', sign: 'M8 4v4.2l2.6 1.6' },
   abandoned: { color: 'neutral', sign: 'M4.8 11.2l6.4-6.4' },

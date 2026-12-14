@@ -47,7 +47,6 @@ export function findLinks(text: string): PrLink[] {
   return links.filter((_, index) => keys.indexOf(keys[index]!) === index)
 }
 
-/** Reads a pasted link, or `!123` for the repository of the page. */
 export function parseInput(text: string, repoRef: RepoRef): PrLink | null {
   const id = /^!?(\d+)$/.exec(text.trim())?.[1]
   return id ? toLink(repoRef, Number(id)) : (findLinks(text)[0] ?? null)
@@ -56,7 +55,6 @@ export function parseInput(text: string, repoRef: RepoRef): PrLink | null {
 const MARKER = '<!-- azx:waiting-on -->'
 const NOTHING = 'Nothing right now.'
 
-/** An entry is a list item, and its first link is the pull request. Links anywhere else are notes. */
 const entryOf = (line: string): PrLink | undefined => (/^\s*[-*+]\s/.test(line) ? findLinks(line)[0] : undefined)
 
 const isEntryOf = (line: string, link: PrLink) => {
@@ -84,7 +82,6 @@ export interface ListEntry {
   own: boolean
 }
 
-/** Everybody's entries, without duplicates. */
 export function readList(threads: Thread[], meId: string | null): ListEntry[] {
   const entries = new Map<string, ListEntry>()
   for (const [{ author, text }] of threads.filter(isList).map((thread) => thread.comments)) {
@@ -102,7 +99,6 @@ export const hasLink = (text: string, link: PrLink) => text.split('\n').some((li
 
 const toLine = ({ repoRef, prId }: PrLink) => `- [${repoRef.repo} !${prId}](${prUrl(repoRef, prId)})`
 
-/** The comment with `link` in it. `text` is null when there is no comment yet. */
 export function addLink(text: string | null, link: PrLink): string {
   if (text === null) return ['**Waiting on**', '', toLine(link), '', MARKER].join('\n')
   if (hasLink(text, link)) return text

@@ -1,10 +1,6 @@
 import type { BrowserContext, Page } from '@playwright/test'
 import { expect, LIVE, mockJson, rawThread, signInAs, test, type Captured } from './harness'
 
-/**
- * The list comment is a mock. The pull requests in it are real, and two of them live in other organizations, so
- * the extension reads them the way it does for a user.
- */
 const PR = `${LIVE.repo}/pullrequest/${LIVE.prId}`
 const ME = LIVE.authorId
 
@@ -18,7 +14,6 @@ const listOf = (...lines: string[]) => `**Waiting on**\n\n${lines.join('\n') || 
 
 type RawThread = ReturnType<typeof rawThread>
 
-/** A small Azure DevOps: keeps the threads of the open PR, and applies and records every write. */
 async function serveThreads(context: BrowserContext, threads: RawThread[]): Promise<{ writes: Captured[]; refuse: (message: string | null) => void }> {
   const writes: Captured[] = []
   let refusal: string | null = null
@@ -44,7 +39,6 @@ const created = (content: string) => ({
 })
 const updated = (threadId: number, content: string) => ({ method: 'PATCH', url: `${THREADS}/${threadId}/comments/1`, body: { content } })
 
-/** While the returned function has not run, `consultations` answers the service worker as it answers somebody signed out. */
 async function signOutOfConsultations(context: BrowserContext): Promise<() => Promise<void>> {
   const worker = context.serviceWorkers()[0] ?? (await context.waitForEvent('serviceworker'))
   await worker.evaluate(() => {
@@ -76,7 +70,6 @@ test('shows the live status of pull requests in two other organizations, open on
   await expect(fold).toHaveAttribute('aria-expanded', 'true')
   await expect(rows(page).last()).toHaveText(/^!39 minor route change to main\.jsMerged · hue_out_there · \S/)
 
-  // Following a link must not end the sign-in on `dev.azure.com`.
   await expect(rows(page).first().getByRole('link')).toHaveAttribute(
     'href',
     'https://consultations.visualstudio.com/hue_out_there/_git/hue_out_there/pullrequest/38',
@@ -131,7 +124,6 @@ test('adds by link and by number, each once, and offers the linked ones', async 
   await expect(linked.getByRole('listitem')).toHaveText([/^!39 minor route change to main\.jsMerged/])
   expect(writes).toEqual([])
 
-  // Pasted from the address bar of the old host, with the rest of its URL.
   await input(page).fill('https://consultations.visualstudio.com/hue_out_there/_git/hue_out_there/pullRequest/38?_a=files')
   await expect(popover(page).getByRole('list', { name: 'Found' })).toHaveText(/^!38 sa-light-settings-routeActive · hue_out_there/)
   await input(page).press('Enter')

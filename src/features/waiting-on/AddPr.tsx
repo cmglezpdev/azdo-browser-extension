@@ -16,7 +16,6 @@ interface AddPrProps {
   entries: ListEntry[]
 }
 
-/** Finds one pull request by link or number, and offers the ones that this pull request links to. */
 export function AddPr({ target, pr, threads, entries }: AddPrProps) {
   const { repoRef, prId } = target
   const input = useRef<HTMLInputElement>(null)

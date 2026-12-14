@@ -95,7 +95,6 @@ export async function getMe(orgUrl: string): Promise<{ id: string; name: string 
 interface RawPullRequest {
   pullRequestId: number
   title: string
-  /** Left out when there is none. */
   description?: string
   status: PullRequest['status']
   mergeStatus?: string

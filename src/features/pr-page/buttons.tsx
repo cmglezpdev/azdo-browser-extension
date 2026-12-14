@@ -38,7 +38,6 @@ interface IconButtonProps {
   label: string
   onClick: () => void
   expanded?: boolean
-  /** `header` is the gray button at the right of a section title. */
   look?: keyof typeof LOOKS
 }
 

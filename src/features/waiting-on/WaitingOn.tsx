@@ -18,13 +18,11 @@ interface Item extends ListEntry {
   state: PrState
 }
 
-/** What still holds this pull request back comes first. */
 const ORDER: Group[] = ['open', 'abandoned', 'unknown', 'loading', 'merged']
 
 /** The last section of the sidebar that is not ours. Work items loads after the others. */
 const LAST_SECTION = '.repos-overview-right-pane > :nth-last-child(1 of :not(.azx))'
 
-/** The pull requests that this one waits on, in the sidebar of the overview. */
 export function WaitingOn({ route: { repoRef, prId } }: { route: PrRoute }) {
   const [section] = useAnchors(LAST_SECTION)
   const { data: pr } = usePullRequest(repoRef, prId)
@@ -53,11 +51,13 @@ export function WaitingOn({ route: { repoRef, prId } }: { route: PrRoute }) {
   return (
     <Slot anchor={section} place="after" className="azx-waiting">
       <div ref={root} className="flex-column rhythm-vertical-8">
-        <Header>{target && (
+        <Header>
+          {target && (
             <AddButton>
               <AddPr target={target} pr={pr} threads={threads} entries={entries} />
             </AddButton>
-          )}</Header>
+          )}
+        </Header>
         {items.length === 0 ? (
           <div className="repos-pr-no-items-well">No pull requests</div>
         ) : (
@@ -75,7 +75,6 @@ export function WaitingOn({ route: { repoRef, prId } }: { route: PrRoute }) {
   )
 }
 
-/** Removes a pull request from the list, with an undo. */
 function useRemove() {
   const toast = useToast()
   return async (target: Target, link: ListEntry['link'], root: HTMLElement) => {
@@ -103,7 +102,6 @@ function focusNeighbor(root: HTMLElement) {
   if (at >= 0) (buttons[at + 1] ?? buttons[at - 1] ?? root.querySelector<HTMLElement>('[role="toolbar"] button'))?.focus()
 }
 
-/** The same markup as the Work items section above it. */
 const Header = ({ children }: { children: ReactNode }) => (
   <div className="no-padding bolt-header-with-commandbar bolt-header flex-row flex-noshrink flex-start bolt-header-no-spacing-defined">
     <div className="bolt-header-content-area flex-row flex-grow flex-self-stretch">
@@ -134,7 +132,6 @@ function AddButton({ children }: { children: ReactNode }) {
   )
 }
 
-/** One line for each organization that the user is signed out of. */
 function SignIns({ items }: { items: Item[] }) {
   const byOrg = Map.groupBy(
     items.filter(({ state }) => state.kind === 'signed-out'),
