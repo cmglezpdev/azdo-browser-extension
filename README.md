@@ -123,7 +123,7 @@ The commits on `main` decide the next version and its changelog:
 1. After each push to `main`, the Release workflow opens or updates a pull request named `chore(main): release <version>`. It holds the new version and the changelog.
 2. Merge that pull request when you want to release. The workflow then tags the version and publishes a GitHub Release with the notes and the zip.
 
-Merge your other pull requests with **Rebase and merge**. With a merge commit, the changelog lists the pull request's title a second time, and it misses commits that are older than the last release.
+Merge your other pull requests with **Squash and merge**, so each one is one line in the changelog. With a merge commit, the changelog lists the pull request's title a second time, and it misses commits that are older than the last release.
 
 Never edit the version in `package.json` or `CHANGELOG.md` by hand. The workflow writes both.
 
