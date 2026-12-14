@@ -106,7 +106,11 @@ export function useOwnership(pr: PullRequest | undefined): Ownership | undefined
       await Promise.all(
         [...files].map(async ([path, owner]) => {
           if (owner.kind !== 'mixed') return
-          const touching = await azdo.getCommitsTouching(pr!, path)
+          const touching = await azdo.getCommitsTouching(pr!, path).catch((error: unknown) => {
+            // The target does not have the file, so the target cannot be why the copies differ.
+            if (error instanceof azdo.AzdoError && error.status === 404) return []
+            throw error
+          })
           if (touching.length > 0 && touching.every((commit) => otherPrOf(commit.id) !== null)) files.set(path, { ...owner, kind: 'theirs' })
         }),
       )

@@ -1,14 +1,16 @@
-import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react'
+import { useCallback, useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore, type ReactNode } from 'react'
 import { createPortal } from 'react-dom'
 import { useBlame, useOwnership, usePrCommits, useStack } from '@/azdo/queries'
-import { Slot, useDomValue } from '@/app/dom'
+import { Slot } from '@/app/dom'
 import { prUrl, repoUrl } from '@/app/route'
 import type { Commit, PullRequest } from '@/domain/model'
 import { isOld, relativeAge } from './age'
 import { boxOf, isSameVersion, versionOn, type LineRef } from './lines'
 
+const LOADING = 'Loading blame…'
+
 export function LineBlame({ pr, line }: { pr: PullRequest; line: LineRef }) {
-  const onScreen = useDomValue(() => isSameVersion(line.version, versionOn(line.container, line.side)))
+  const onScreen = useIsOnScreen(line)
   const blame = useBlame(pr, line.version, line.line, (origins) => origins[line.line - 1]!.settled, onScreen)
   if (!onScreen) return null
   const origin = blame.origins?.[line.line - 1]
@@ -22,10 +24,29 @@ export function LineBlame({ pr, line }: { pr: PullRequest; line: LineRef }) {
           Could not load blame. {blame.error.message}. Click to retry.
         </button>
       ) : (
-        <span className="azx-blame-note">{blame.done ? 'Azure DevOps has no history for this line' : 'Loading blame…'}</span>
+        <span className="azx-blame-note">{blame.done ? 'Azure DevOps has no history for this line' : LOADING}</span>
       )}
     </AtLine>
   )
+}
+
+export const LoadingLine = ({ line }: { line: LineRef }) => (
+  <AtLine line={line}>
+    <span className="azx-blame-note">{LOADING}</span>
+  </AtLine>
+)
+
+/** False once the container shows another version of the file, or another file. */
+function useIsOnScreen({ container, side, version }: LineRef): boolean {
+  const watch = useCallback(
+    (onChange: () => void) => {
+      const observer = new MutationObserver(onChange)
+      observer.observe(container, { attributes: true })
+      return () => observer.disconnect()
+    },
+    [container],
+  )
+  return useSyncExternalStore(watch, () => isSameVersion(version, versionOn(container, side)))
 }
 
 function AtLine({ line, children }: { line: LineRef; children: ReactNode }) {

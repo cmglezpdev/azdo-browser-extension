@@ -28,7 +28,8 @@ button.azx-blame-note:hover, button.azx-blame-note:focus-visible { color: var(--
   .azx-blame-note { padding: 0 6px; border-radius: 2px; background: var(--background-color, Canvas); }
 }
 
-.azx-blame-old { color: var(--status-warning-text, #b85e06); }
+/* Mixed with the text color, so it stays calm on light themes and readable on dark ones. */
+.azx-blame-old { color: color-mix(in srgb, var(--status-warning-text, #b85e06) 65%, var(--text-primary-color, CanvasText)); }
 
 .azx-blame-tag { margin-right: 6px; font-weight: 600; }
 .azx-blame-mine { color: var(--communication-foreground, LinkText); }
@@ -52,5 +53,5 @@ button.azx-blame-note:hover, button.azx-blame-note:focus-visible { color: var(--
   font-size: 14px;
 }
 
-/* Monaco sets the box. The line numbers are on its left, the plus or minus sign is in its middle. */
-.azx-other-pr-line { box-sizing: border-box; border-left: 3px solid #8764b8; }
+/* Monaco sets the box, between the line numbers and the code. The plus or minus sign is in its middle. */
+.azx-other-pr-line { box-shadow: inset -3px 0 0 #8764b8; }

@@ -90,9 +90,10 @@ function describeVersions(element: Element, right: Version | null, left: Version
 function describeEditor(element: Element) {
   const editor = findEditor(element)
   const content = (editor?.props.modifiedContent ?? editor?.props.content) as { contentUri?: string } | undefined
-  describeVersions(element, parseVersion(content?.contentUri), editor?.diff ? originalVersion(element, editor.props.originalContent) : null)
   const model = editor?.right.getModel()
+  // First, because the other side of the bridge watches the path and the commit, not this one.
   setAttribute(element, ATTR.lineCount, model ? String(countLines(model)) : undefined)
+  describeVersions(element, model ? parseVersion(content?.contentUri) : null, editor?.diff ? originalVersion(element, editor.props.originalContent) : null)
   if (editor?.diff) describeDeletedBlocks(element, editor.diff)
 }
 

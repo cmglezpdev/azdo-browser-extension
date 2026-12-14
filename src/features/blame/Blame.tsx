@@ -2,18 +2,17 @@ import { useEffect, useState } from 'react'
 import { usePullRequest } from '@/azdo/queries'
 import type { PrRoute } from '@/app/App'
 import type { PullRequest } from '@/domain/model'
-import { LineBlame } from './LineBlame'
+import { LineBlame, LoadingLine } from './LineBlame'
 import { isSameLine, lineAt, type LineRef } from './lines'
 import { OtherPrLines } from './OtherPrLines'
 import './blame.css'
 
 export function Blame({ route }: { route: PrRoute }) {
   const { data: pr } = usePullRequest(route.repoRef, route.prId)
-  if (!pr) return null
   return (
     <>
       <ClickedLine pr={pr} />
-      <OtherPrLines pr={pr} />
+      {pr && <OtherPrLines pr={pr} />}
     </>
   )
 }
@@ -21,7 +20,7 @@ export function Blame({ route }: { route: PrRoute }) {
 /** A press that moves further than this selects text. */
 const DRAG_PX = 4
 
-function ClickedLine({ pr }: { pr: PullRequest }) {
+function ClickedLine({ pr }: { pr: PullRequest | undefined }) {
   const [line, setLine] = useState<LineRef | null>(null)
   useEffect(() => {
     let pressed = { x: 0, y: 0 }
@@ -42,5 +41,5 @@ function ClickedLine({ pr }: { pr: PullRequest }) {
       document.removeEventListener('click', onClick, true)
     }
   }, [])
-  return line && <LineBlame pr={pr} line={line} />
+  return line && (pr ? <LineBlame pr={pr} line={line} /> : <LoadingLine line={line} />)
 }
