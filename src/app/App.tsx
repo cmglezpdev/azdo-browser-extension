@@ -8,6 +8,7 @@ import { PrFiles } from '@/features/pr-files/PrFiles'
 import { PrFilters } from '@/features/pr-filters/PrFilters'
 import { PrList } from '@/features/pr-list/PrList'
 import { PrPage } from '@/features/pr-page/PrPage'
+import { WaitingOn } from '@/features/waiting-on/WaitingOn'
 import { parseRoute, repoUrl, type Route } from './route'
 import { useSettings, type Settings } from './settings'
 import { ToastProvider } from './toast'
@@ -66,6 +67,11 @@ function Features({ route, settings }: { route: Route; settings: Settings }) {
           <Contained key={`page-${route.prId}`}>
             <PrPage route={route} settings={settings} />
           </Contained>
+          {route.tab === 'overview' && (
+            <Contained key={`waiting-${route.prId}`}>
+              <WaitingOn route={route} />
+            </Contained>
+          )}
           {route.tab === 'files' && (
             <>
               <Contained key={`files-${route.prId}`}>
