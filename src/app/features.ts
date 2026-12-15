@@ -25,7 +25,7 @@ const GROUPS = [
     features: [
       { key: 'openActiveComments', label: 'Show active comments first', hint: 'Opens the overview with the comment filter on Active comments.' },
       { key: 'foldFeed', label: 'Fold resolved comments and pushes', hint: 'Shows each one as a single line, and neighbouring comments as one bar. A click opens them.' },
-      { key: 'mergeOrder', label: 'Merge order', hint: 'Shows the open pull requests tied to this one, in the order to merge them.' },
+      { key: 'mergeOrder', label: 'Merge order', hint: 'Says which open pull requests to merge before this one, and how close each is to its merge.' },
       { key: 'waitingOn', label: 'Waiting on', hint: 'A section in the sidebar with the live status of the pull requests that the author links to.' },
       { key: 'workItemTime', label: 'Time on work items', hint: 'Each linked work item shows the time spent and the estimate, in place of its last update.' },
       { key: 'promptMenu', label: 'Prompt menu', hint: 'A Copy prompt button in the header, for a failing build, the open comments and the conflicts.' },

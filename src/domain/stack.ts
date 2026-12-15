@@ -98,3 +98,24 @@ export function mergeOrder(stack: Stack, prId: number): number[] {
   }
   return order
 }
+
+/** The PRs to merge before `prId` and the PRs that build on it, each in merge order. A PR tied only through a shared base is in neither. */
+export function around(stack: Stack, prId: number): { before: number[]; after: number[] } {
+  const reachable = (from: number, next: (id: number) => number[]) => {
+    const found = new Set<number>()
+    const walk = (id: number) => {
+      for (const other of next(id)) {
+        if (other === prId || found.has(other)) continue
+        found.add(other)
+        walk(other)
+      }
+    }
+    walk(from)
+    return found
+  }
+  const below = reachable(prId, (id) => (stack.dependencies.get(id) ?? []).map((dependency) => dependency.prId))
+  const builtOnBy = (id: number) => [...stack.dependencies].filter(([, dependencies]) => dependencies.some((d) => d.prId === id)).map(([other]) => other)
+  const above = reachable(prId, builtOnBy)
+  const order = mergeOrder(stack, prId)
+  return { before: order.filter((id) => below.has(id) && !above.has(id)), after: order.filter((id) => above.has(id) && !below.has(id)) }
+}

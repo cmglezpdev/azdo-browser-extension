@@ -257,7 +257,7 @@ test('reads the commits of an open PR once, and again when its branch moves', as
     reads++
     await route.fallback()
   })
-  const tag = page.getByRole('navigation', { name: 'Merge order' })
+  const tag = page.getByRole('region', { name: 'Merge order' })
   await page.goto(PR_PAGE)
   await expect(tag).toContainText('Core models')
   expect(reads).toBe(2)

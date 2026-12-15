@@ -167,6 +167,11 @@ interface StackedPr {
   source: string
   target: string
   commits: string[]
+  isDraft?: boolean
+  /** Reviewer votes, such as 10 for an approval. */
+  votes?: number[]
+  /** Statuses of the required checks. */
+  checks?: string[]
 }
 
 /** Answers the active PRs and their commit lists. `commits` is newest first, and its first entry is the branch head. */
@@ -176,6 +181,8 @@ async function mockStack(context: BrowserContext, prs: StackedPr[]) {
       pullRequestId: pr.id,
       title: pr.title,
       status: 'active',
+      isDraft: pr.isDraft ?? false,
+      reviewers: (pr.votes ?? []).map((vote) => ({ vote })),
       createdBy: { id: LIVE.authorId, displayName: 'copilot' },
       sourceRefName: `refs/heads/${pr.source}`,
       targetRefName: `refs/heads/${pr.target}`,
@@ -190,30 +197,39 @@ async function mockStack(context: BrowserContext, prs: StackedPr[]) {
     const own = query.has('searchCriteria.historyMode') ? pr.commits.filter((commit) => commit.startsWith(pr.source)) : pr.commits
     return { value: own.map((commitId) => ({ commitId, comment: commitId, author: { name: 'x', date: '2026-12-11T10:00:00Z' } })) }
   })
+  await mockJson(context, POLICIES, ({ url }: Captured) => {
+    const id = Number(/CodeReviewId\/[^/]+\/(\d+)/.exec(decodeURIComponent(url))![1])
+    const checks = prs.find((pr) => pr.id === id)?.checks ?? []
+    return { value: checks.map((status) => ({ status, configuration: { isEnabled: true, isBlocking: true, type: { displayName: 'Build' } } })) }
+  })
 }
 
-test('the stack bar shows the merge order and how each PR is tied to this one, on every tab', async ({ context, page }) => {
+test('the stack bar says which PRs to merge first and how each stands, and which PRs build on this one, on every tab', async ({
+  context,
+  page,
+}) => {
   await mockStack(context, [
-    { id: 5, title: 'Core service for webhooks', source: 'core', target: 'main', commits: ['core3', 'core2', 'core1'] },
+    { id: 5, title: 'Core service for webhooks', source: 'core', target: 'main', commits: ['core3', 'core2', 'core1'], votes: [10, 0], checks: ['approved', 'rejected'] },
     { id: 6, title: 'Copilot Generated PR for work item #5', source: 'mine', target: 'base', commits: ['mine2', 'mine1', 'core1'] },
-    { id: 7, title: 'Base branch', source: 'base', target: 'main', commits: ['base1'] },
+    { id: 7, title: 'Base branch', source: 'base', target: 'main', commits: ['base1'], isDraft: true, checks: ['approved'] },
     { id: 8, title: 'Docs on top', source: 'docs', target: 'main', commits: ['docs1', 'mine2', 'mine1', 'core1'] },
     { id: 9, title: 'Not related', source: 'other', target: 'main', commits: ['other1'] },
   ])
   await page.goto(PR)
-  const steps = page.getByRole('navigation', { name: 'Merge order' }).getByRole('listitem')
+  const bar = page.getByRole('region', { name: 'Merge order' })
+  const first = bar.getByRole('listitem')
   const expected = [
-    /1.*!5 Core service for webhooks.*its commits are in this PR.*2 commits behind/,
-    /2.*!7 Base branch.*this PR targets its branch$/,
-    /3.*!6 This PR$/,
-    /4.*!8 Docs on top.*this PR's commits are in it$/,
+    /^!5 Core service for webhooks.*copilot.*1 approval.*1 of 2 required checks failed$/,
+    /^!7 Base branch.*copilot.*Draft.*No approvals yet.*Required checks passed$/,
   ]
-  await expect(steps).toHaveText(expected)
-  await expect(steps.nth(2)).toHaveAttribute('aria-current', 'step')
-  await expect(steps.first().getByRole('link')).toHaveAttribute('href', `${LIVE.repo}/pullrequest/5`)
+  await expect(bar).toContainText('Merge these first, in this order')
+  await expect(first).toHaveText(expected)
+  await expect(first.first().getByRole('link')).toHaveAttribute('href', `${LIVE.repo}/pullrequest/5`)
+  await expect(bar).toContainText('!8 Docs on top builds on this PR. Merge this one first.')
+  await expect(bar).not.toContainText('Not related')
   await page.locator('#__bolt-tab-commits').click()
   await expect(page).toHaveURL(/_a=commits/)
-  await expect(steps).toHaveText(expected)
+  await expect(first).toHaveText(expected)
 })
 
 test('a PR that stands alone has no stack bar', async ({ context, page }) => {
@@ -224,7 +240,7 @@ test('a PR that stands alone has no stack bar', async ({ context, page }) => {
   await page.goto(PR)
   await expect(page.locator('.repos-pr-header').getByRole('button', { name: 'Copy prompt' })).toBeVisible()
   await page.waitForTimeout(1500)
-  await expect(page.getByRole('navigation', { name: 'Merge order' })).toHaveCount(0)
+  await expect(page.getByRole('region', { name: 'Merge order' })).toHaveCount(0)
 })
 
 test('works after a click in the PR list, and offers each comment prompt when there are several', async ({ context, page }) => {

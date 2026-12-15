@@ -1,61 +1,85 @@
+import { Fragment } from 'react'
 import { Slot, useAnchors } from '@/app/dom'
 import { prUrl } from '@/app/route'
-import { useStack, type RepoStack } from '@/azdo/queries'
-import type { RepoRef } from '@/domain/model'
-import { mergeOrder } from '@/domain/stack'
+import { useRequiredChecks, useStack } from '@/azdo/queries'
+import type { PullRequest, RepoRef, RequiredChecks } from '@/domain/model'
+import { readiness } from '@/domain/readiness'
+import { around } from '@/domain/stack'
 
-/** The open PRs that this one is tied to, in the order to merge them. */
+/** The open PRs to merge before this one, with how far each is from its merge, and the PRs that build on this one. */
 export function StackBar({ repoRef, prId }: { repoRef: RepoRef; prId: number }) {
   const [header] = useAnchors('.repos-pr-header')
   const repoStack = useStack(repoRef)
-  if (!header || !repoStack) return null
-  const order = mergeOrder(repoStack.stack, prId).filter((id) => repoStack.prs.has(id))
-  if (order.length < 2) return null
+  const { before, after } = repoStack ? around(repoStack.stack, prId) : { before: [], after: [] }
+  const open = (ids: number[]) => ids.flatMap((id) => repoStack?.prs.get(id) ?? [])
+  const blockers = open(before)
+  const builtOn = open(after)
+  const checks = useRequiredChecks(blockers)
+  if (!header || (blockers.length === 0 && builtOn.length === 0)) return null
   return (
     <Slot anchor={header} place="after" className="azx-stack">
-      <nav aria-label="Merge order">
-        <span className="secondary-text">Merge in this order</span>
-        <ol>
-          {order.map((id, index) => (
-            <li key={id} aria-current={id === prId ? 'step' : undefined}>
-              <span className="azx-step" aria-hidden="true">
-                {index + 1}
-              </span>
-              {id === prId ? (
-                <span className="font-weight-semibold">!{id} This PR</span>
-              ) : (
-                <>
-                  <a className="bolt-link azx-stack-title" href={prUrl(repoRef, id)} title={repoStack.prs.get(id)!.title}>
-                    !{id} {repoStack.prs.get(id)!.title}
-                  </a>
-                  <Ties repoStack={repoStack} prId={prId} otherId={id} />
-                </>
-              )}
-            </li>
-          ))}
-        </ol>
-      </nav>
+      <section aria-label="Merge order">
+        {blockers.length === 1 && (
+          <div className="azx-callout azx-callout-wait">
+            <span aria-hidden="true" className="fabric-icon ms-Icon--Clock" />
+            <div>
+              <div>
+                Merge <PrLink pr={blockers[0]!} /> first
+              </div>
+              <Status pr={blockers[0]!} checks={checks[0]} />
+            </div>
+          </div>
+        )}
+        {blockers.length > 1 && (
+          <div className="azx-callout azx-callout-wait">
+            <span aria-hidden="true" className="fabric-icon ms-Icon--Clock" />
+            <div>
+              <div>Merge these first, in this order</div>
+              <ol>
+                {blockers.map((pr, index) => (
+                  <li key={pr.id}>
+                    <PrLink pr={pr} />
+                    <Status pr={pr} checks={checks[index]} />
+                  </li>
+                ))}
+              </ol>
+            </div>
+          </div>
+        )}
+        {builtOn.length > 0 && (
+          <div className="azx-callout azx-callout-info">
+            <span aria-hidden="true" className="fabric-icon ms-Icon--Info" />
+            <div>
+              {builtOn.map((pr, index) => (
+                <Fragment key={pr.id}>
+                  {index > 0 && (index === builtOn.length - 1 ? ' and ' : ', ')}
+                  <PrLink pr={pr} />
+                </Fragment>
+              ))}{' '}
+              <span className="secondary-text">{builtOn.length === 1 ? 'builds' : 'build'} on this PR. Merge this one first.</span>
+            </div>
+          </div>
+        )}
+      </section>
     </Slot>
   )
 }
 
-function Ties({ repoStack, prId, otherId }: { repoStack: RepoStack; prId: number; otherId: number }) {
-  const tieOf = (from: number, to: number) => repoStack.stack.dependencies.get(from)?.find((dependency) => dependency.prId === to)
-  const below = tieOf(prId, otherId)
-  if (below) {
-    const missing = `${below.behind} ${below.behind === 1 ? 'commit' : 'commits'}`
-    return (
-      <>
-        <span className="secondary-text">{below.via === 'target' ? 'this PR targets its branch' : 'its commits are in this PR'}</span>
-        {below.behind > 0 && (
-          <span className="azx-behind" title={`!${otherId} has ${missing} that this PR does not have yet`}>
-            {missing} behind
-          </span>
-        )}
-      </>
-    )
-  }
-  const above = tieOf(otherId, prId)
-  if (!above) return null
-  return <span className="secondary-text">{above.via === 'target' ? "it targets this PR's branch" : "this PR's commits are in it"}</span>
+const PrLink = ({ pr }: { pr: PullRequest }) => (
+  <a className="bolt-link azx-stack-title" href={prUrl(pr.repoRef, pr.id)} title={pr.title}>
+    !{pr.id} {pr.title}
+  </a>
+)
+
+function Status({ pr, checks }: { pr: PullRequest; checks: RequiredChecks | undefined }) {
+  return (
+    <div className="azx-stack-status body-s">
+      <span className="secondary-text">{pr.author.name}</span>
+      {readiness(pr, checks).map(({ text, tone }) => (
+        <span key={text} className={`azx-fact azx-fact-${tone}`}>
+          {text}
+        </span>
+      ))}
+    </div>
+  )
 }

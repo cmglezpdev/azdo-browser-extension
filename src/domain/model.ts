@@ -36,12 +36,28 @@ export interface PullRequest {
   description: string
   status: 'active' | 'completed' | 'abandoned'
   tags: string[]
+  isDraft: boolean
   hasConflicts: boolean
+  /** How many reviewers voted each way. Reviewers who did not vote are not counted. */
+  votes: Votes
   author: Person
   sourceRef: string
   targetRef: string
   sourceCommit: string
   targetCommit: string
+}
+
+export interface Votes {
+  approved: number
+  waiting: number
+  rejected: number
+}
+
+/** The branch policies that block the merge, by how they stand. */
+export interface RequiredChecks {
+  passed: number
+  failed: number
+  running: number
 }
 
 export type Change = 'added' | 'edited' | 'deleted' | 'renamed' | 'a file' | 'a directory'

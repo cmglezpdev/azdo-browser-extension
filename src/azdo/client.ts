@@ -1,4 +1,4 @@
-import type { Change, Comment, Commit, Conflict, FileMap, Person, PullRequest, RepoRef, Thread, ThreadStatus } from '@/domain/model'
+import type { Change, Comment, Commit, Conflict, FileMap, Person, PullRequest, RepoRef, RequiredChecks, Thread, ThreadStatus } from '@/domain/model'
 import type { PrCommits } from '@/domain/stack'
 import type { Revision } from '@/domain/blame'
 import type { WorkTime } from '@/domain/workTime'
@@ -98,7 +98,10 @@ interface RawPullRequest {
   title: string
   description?: string
   status: PullRequest['status']
+  isDraft?: boolean
   mergeStatus?: string
+  /** `vote`: 10 approved, 5 approved with suggestions, 0 none, -5 waiting for the author, -10 rejected. */
+  reviewers?: { vote: number }[]
   /** Left out when there are none. */
   labels?: { name: string; active: boolean }[]
   createdBy: RawIdentity
@@ -118,7 +121,13 @@ const toPullRequest = (repoRef: RepoRef, raw: RawPullRequest): PullRequest => ({
   description: raw.description ?? '',
   status: raw.status,
   tags: (raw.labels ?? []).filter((label) => label.active).map((label) => label.name),
+  isDraft: raw.isDraft ?? false,
   hasConflicts: raw.mergeStatus === 'conflicts',
+  votes: {
+    approved: (raw.reviewers ?? []).filter(({ vote }) => vote > 0).length,
+    waiting: (raw.reviewers ?? []).filter(({ vote }) => vote === -5).length,
+    rejected: (raw.reviewers ?? []).filter(({ vote }) => vote === -10).length,
+  },
   author: toPerson(raw.createdBy),
   sourceRef: raw.sourceRefName,
   targetRef: raw.targetRefName,
@@ -341,7 +350,7 @@ export interface CheckFailure {
 
 interface PolicyEvaluation {
   status: string
-  configuration: { isEnabled: boolean; type: { displayName: string }; settings?: { displayName?: string } }
+  configuration: { isEnabled: boolean; isBlocking?: boolean; type: { displayName: string }; settings?: { displayName?: string } }
   context?: { buildId?: number; buildDefinitionName?: string }
 }
 
@@ -358,10 +367,20 @@ const LOG_TAIL_LINES = 40
 /** Colors, and the time that Azure DevOps puts before each log line. */
 const LOG_NOISE = /\u001b\[[0-9;]*m|^\d{4}-\d\d-\d\dT[\d:.]+Z ?/g
 
-export async function getFailedChecks(pr: PullRequest): Promise<CheckFailure[]> {
+async function getPolicyEvaluations(pr: PullRequest): Promise<PolicyEvaluation[]> {
   const artifact = `vstfs:///CodeReview/CodeReviewId/${pr.projectId}/${pr.id}`
   const url = `${projectApi(pr.repoRef)}/policy/evaluations?artifactId=${encodeURIComponent(artifact)}&api-version=7.1-preview.1`
-  const { value } = await request<{ value: PolicyEvaluation[] }>(url)
+  return (await request<{ value: PolicyEvaluation[] }>(url)).value
+}
+
+export async function getRequiredChecks(pr: PullRequest): Promise<RequiredChecks> {
+  const required = (await getPolicyEvaluations(pr)).filter(({ configuration }) => configuration.isEnabled && configuration.isBlocking)
+  const count = (...statuses: string[]) => required.filter(({ status }) => statuses.includes(status)).length
+  return { passed: count('approved'), failed: count('rejected', 'broken'), running: count('queued', 'running') }
+}
+
+export async function getFailedChecks(pr: PullRequest): Promise<CheckFailure[]> {
+  const value = await getPolicyEvaluations(pr)
   const failed = value.filter((policy) => policy.status === 'rejected' && policy.context?.buildId)
   return Promise.all(failed.map((policy) => getBuildFailure(pr.repoRef, policy)))
 }

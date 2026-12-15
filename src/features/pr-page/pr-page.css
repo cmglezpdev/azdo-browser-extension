@@ -30,25 +30,21 @@
 .azx-reason { color: var(--text-secondary-color, GrayText); font-size: 12px; line-height: 16px; }
 
 /* Stack bar */
-.azx-stack { display: block; padding: 0 32px 8px; color: var(--text-primary-color, CanvasText); font-size: 14px; }
-.azx-stack nav { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 16px; }
-/* The steps start on the line of the label. */
-.azx-stack ol { display: contents; list-style: none; }
-.azx-stack li { display: flex; align-items: center; gap: 6px; min-width: 0; white-space: nowrap; }
-.azx-step {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  width: 20px;
-  height: 20px;
-  border-radius: 50%;
-  background: color-mix(in srgb, currentColor 12%, transparent);
-  font-size: 12px;
-  font-weight: 600;
-}
-.azx-stack li[aria-current] .azx-step { background: var(--communication-background, Highlight); color: var(--text-on-communication-background, #fff); }
-.azx-stack-title { max-width: 260px; overflow: hidden; text-overflow: ellipsis; }
-.azx-behind { color: var(--status-warning-text, #b85e06); }
+.azx-stack { display: flex; flex-direction: column; gap: 6px; padding: 0 32px 8px; color: var(--text-primary-color, CanvasText); font-size: 14px; }
+.azx-stack section { display: contents; }
+.azx-callout { display: flex; align-items: flex-start; gap: 10px; padding: 6px 12px; border-left: 3px solid var(--azx-tone); border-radius: 2px; background: color-mix(in srgb, var(--azx-tone) 10%, transparent); }
+.azx-callout > .fabric-icon { align-self: flex-start; margin-top: 3px; color: var(--azx-tone); }
+.azx-callout-wait { --azx-tone: var(--status-warning-text, #b85e06); }
+.azx-callout-info { --azx-tone: var(--communication-background, #0078d4); }
+.azx-callout ol { margin: 4px 0 0; padding-left: 20px; }
+.azx-callout li + li { margin-top: 4px; }
+.azx-stack-title { display: inline-block; max-width: 480px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; vertical-align: bottom; }
+.azx-stack-status { display: flex; flex-wrap: wrap; }
+.azx-stack-status > * + *::before { content: '·'; margin: 0 6px; color: var(--text-secondary-color, GrayText); }
+.azx-fact-good { color: var(--status-success-text, #107c10); }
+.azx-fact-pending { color: var(--status-warning-text, #b85e06); }
+.azx-fact-bad { color: var(--status-error-text, #da0a00); }
+.azx-fact-neutral { color: var(--text-secondary-color, GrayText); }
 
 /* The comment filter's menu, while DefaultFilter clicks through it */
 .azx-filtering .bolt-portal:has(#__bolt-active_comments) { visibility: hidden; }

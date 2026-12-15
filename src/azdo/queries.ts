@@ -107,6 +107,12 @@ const prCommitsQuery = (pr: PullRequest) => ({
 export const usePrCommits = (pr: PullRequest) =>
   useQuery({ ...prCommitsQuery(pr), enabled: Boolean(pr.sourceCommit && pr.targetCommit) }).data
 
+/** The required checks of each PR. Undefined for one that is loading or could not be read. */
+export const useRequiredChecks = (prs: PullRequest[]) =>
+  useQueries({
+    queries: prs.map((pr) => ({ queryKey: ['required-checks', pr.repoRef, pr.id, pr.sourceCommit], queryFn: () => azdo.getRequiredChecks(pr) })),
+  }).map((result) => result.data)
+
 export interface RepoStack {
   stack: Stack
   prs: ReadonlyMap<number, PullRequest>
