@@ -68,6 +68,7 @@ const VISITS: Visit[] = [
     },
     native: (page) => page.locator('.activity-feed-list .repos-discussion-thread'),
     ours: (page) => [
+      button(page, 'Copy target branch'),
       page.getByRole('region', { name: 'Merge order' }),
       page.getByRole('list', { name: 'Waiting on' }).getByRole('link', { name: /^!7 / }),
       page.locator('.azx-work-time').getByText('3.5h / 8h'),

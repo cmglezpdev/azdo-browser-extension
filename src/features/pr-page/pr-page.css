@@ -2,9 +2,11 @@
 
 .azx-tip { pointer-events: none; }
 
-.azx-thread-prompt, .azx-prompt-menu { display: inline-flex; align-items: center; }
+.azx-target, .azx-thread-prompt, .azx-prompt-menu { display: inline-flex; align-items: center; }
 
-/* Header */
+/* Header. The native copy button next to the source branch has the same size. */
+.azx-target { margin-left: 4px; }
+.azx-target .bolt-clipboard-button .bolt-button.icon-only { padding: 2px; }
 .azx-prompt-menu { flex-shrink: 0; }
 
 /* Menus */

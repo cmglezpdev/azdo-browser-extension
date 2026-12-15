@@ -4,18 +4,20 @@ import { usePullRequest } from '@/azdo/queries'
 import { DefaultFilter } from './DefaultFilter'
 import { PromptMenu } from './PromptMenu'
 import { StackBar } from './StackBar'
+import { TargetBranch } from './TargetBranch'
 import { ThreadPrompts } from './ThreadPrompts'
 import './pr-page.css'
 
 export function PrPage({ route, settings }: { route: PrRoute; settings: Settings }) {
-  const { openActiveComments, mergeOrder, promptMenu, commentPrompts } = settings
-  const needsPr = openActiveComments || promptMenu || commentPrompts
+  const { openActiveComments, copyTarget, mergeOrder, promptMenu, commentPrompts } = settings
+  const needsPr = openActiveComments || copyTarget || promptMenu || commentPrompts
   const { data: pr } = usePullRequest(route.repoRef, route.prId, needsPr)
   return (
     <>
       {mergeOrder && <StackBar repoRef={route.repoRef} prId={route.prId} />}
       {pr && (
         <>
+          {copyTarget && <TargetBranch pr={pr} />}
           {promptMenu && <PromptMenu pr={pr} settings={settings} />}
           {openActiveComments && <DefaultFilter pr={pr} settings={settings} />}
           {commentPrompts && route.tab === 'overview' && <ThreadPrompts pr={pr} settings={settings} />}

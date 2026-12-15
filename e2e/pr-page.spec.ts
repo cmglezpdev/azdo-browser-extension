@@ -6,12 +6,16 @@ const THREADS = /pullRequests\/6\/threads\?/
 const filterOf = (page: Page) => page.locator('.repos-activity-filter-dropdown button')
 const clipboard = (page: Page) => page.evaluate(() => navigator.clipboard.readText())
 
-test('signed out: opens on the active comments, and copies one comment', async ({ page }) => {
+test('signed out: opens on the active comments, copies the target branch, and copies one comment', async ({ page }) => {
   await page.goto(PR)
   await expect(filterOf(page)).toHaveText('Active comments (18)')
   await expect(page.locator('#__bolt-active_comments')).toHaveCount(0)
   await expect(page.locator('html')).not.toHaveClass(/azx-filtering/)
   expect(await page.locator('.repos-pr-details-page').evaluate((element) => element.scrollTop)).toBe(0)
+
+  await page.getByRole('button', { name: 'Copy target branch' }).click()
+  await expect(page.getByText('Copied to clipboard!')).toBeVisible()
+  expect(await clipboard(page)).toBe('main')
 
   // Thread 22 is the second newest. Its native link names the id that the prompt must carry.
   const thread = page.locator('.activity-feed-list .repos-discussion-thread').nth(1)
@@ -238,7 +242,7 @@ test('a PR that stands alone has no stack bar', async ({ context, page }) => {
     { id: 9, title: 'Not related', source: 'other', target: 'main', commits: ['other1'] },
   ])
   await page.goto(PR)
-  await expect(page.locator('.repos-pr-header').getByRole('button', { name: 'Copy prompt' })).toBeVisible()
+  await expect(page.getByRole('button', { name: 'Copy target branch' })).toBeVisible()
   await page.waitForTimeout(1500)
   await expect(page.getByRole('region', { name: 'Merge order' })).toHaveCount(0)
 })
