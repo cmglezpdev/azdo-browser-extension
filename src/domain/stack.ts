@@ -62,12 +62,18 @@ function ownCommits(prs: PrCommits[]): Map<string, number> {
   return new Map([...anywhere].map(([commit, holders]) => [commit, innermost(onBranch.get(commit) ?? holders).id]))
 }
 
-/** The PR that the other holders are built on. The oldest PR wins when neither contains the other. */
+/** The PR that the other holders are built on. The oldest PR wins when neither is built on the other. */
 function innermost(holders: PrCommits[]): PrCommits {
-  const inner = holders.filter(
-    (pr) => !holders.some((other) => other.id !== pr.id && other.head !== pr.head && pr.commits.has(other.head)),
-  )
-  return inner.reduce((oldest, pr) => (pr.id < oldest.id ? pr : oldest))
+  const inner = holders.filter((pr) => !holders.some((other) => other.id !== pr.id && builtOn(pr, other)))
+  return (inner.length > 0 ? inner : holders).reduce((oldest, pr) => (pr.id < oldest.id ? pr : oldest))
+}
+
+/** `pr` holds the other's head, or merged its branch in. The head alone misses a branch merged in before it gained commits. */
+function builtOn(pr: PrCommits, other: PrCommits): boolean {
+  if (other.head === pr.head) return false
+  if (pr.commits.has(other.head)) return true
+  const own = new Set(pr.firstParent)
+  return other.firstParent.some((commit) => !own.has(commit) && pr.commits.has(commit))
 }
 
 /** Every PR connected to `prId`, dependencies first: the order in which to merge them. */

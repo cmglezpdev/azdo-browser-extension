@@ -118,3 +118,19 @@ test('orders a chain from the first PR to merge to the last, from any PR in it',
   for (const id of [9, 5, 7]) expect(mergeOrder(stack, id)).toEqual([9, 5, 7])
   expect(mergeOrder(stack, 1)).toEqual([1])
 })
+
+test('a PR merged into mine stays below it after it gains commits, even with a branch merged into both', () => {
+  branch('side', 'release')
+  commit('side')
+  branch('base-pr', 'release')
+  commit('a')
+  merge('side')
+  branch('mine', 'release')
+  commit('m')
+  merge('base-pr')
+  on('base-pr')
+  commit('a 2')
+  const prs = [pr(1, 'mine'), pr(2, 'base-pr')]
+  expect(summary(prs, 1)).toEqual([{ prId: 2, via: 'contains', commits: 3, behind: 1 }])
+  expect(summary(prs, 2)).toEqual([])
+})
