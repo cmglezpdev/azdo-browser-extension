@@ -62,12 +62,18 @@ function ownCommits(prs: PrCommits[]): Map<string, number> {
   return new Map([...anywhere].map(([commit, holders]) => [commit, innermost(onBranch.get(commit) ?? holders).id]))
 }
 
-/** The PR that the other holders are built on. The oldest PR wins when neither contains the other. */
+/** The PR that the other holders are built on. The oldest PR wins when neither is built on the other. */
 function innermost(holders: PrCommits[]): PrCommits {
-  const inner = holders.filter(
-    (pr) => !holders.some((other) => other.id !== pr.id && other.head !== pr.head && pr.commits.has(other.head)),
-  )
-  return inner.reduce((oldest, pr) => (pr.id < oldest.id ? pr : oldest))
+  const inner = holders.filter((pr) => !holders.some((other) => other.id !== pr.id && builtOn(pr, other)))
+  return (inner.length > 0 ? inner : holders).reduce((oldest, pr) => (pr.id < oldest.id ? pr : oldest))
+}
+
+/** `pr` holds the other's head, or merged its branch in. The head alone misses a branch merged in before it gained commits. */
+function builtOn(pr: PrCommits, other: PrCommits): boolean {
+  if (other.head === pr.head) return false
+  if (pr.commits.has(other.head)) return true
+  const own = new Set(pr.firstParent)
+  return other.firstParent.some((commit) => !own.has(commit) && pr.commits.has(commit))
 }
 
 /** Every PR connected to `prId`, dependencies first: the order in which to merge them. */
@@ -91,4 +97,25 @@ export function mergeOrder(stack: Stack, prId: number): number[] {
     }
   }
   return order
+}
+
+/** The PRs to merge before `prId` and the PRs that build on it, each in merge order. A PR tied only through a shared base is in neither. */
+export function around(stack: Stack, prId: number): { before: number[]; after: number[] } {
+  const reachable = (from: number, next: (id: number) => number[]) => {
+    const found = new Set<number>()
+    const walk = (id: number) => {
+      for (const other of next(id)) {
+        if (other === prId || found.has(other)) continue
+        found.add(other)
+        walk(other)
+      }
+    }
+    walk(from)
+    return found
+  }
+  const below = reachable(prId, (id) => (stack.dependencies.get(id) ?? []).map((dependency) => dependency.prId))
+  const builtOnBy = (id: number) => [...stack.dependencies].filter(([, dependencies]) => dependencies.some((d) => d.prId === id)).map(([other]) => other)
+  const above = reachable(prId, builtOnBy)
+  const order = mergeOrder(stack, prId)
+  return { before: order.filter((id) => below.has(id) && !above.has(id)), after: order.filter((id) => above.has(id) && !below.has(id)) }
 }

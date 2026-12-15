@@ -3,7 +3,7 @@ import { mkdtempSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, beforeEach, expect, test } from 'vitest'
-import { buildStack, mergeOrder, type PrCommits } from './stack'
+import { around, buildStack, mergeOrder, type PrCommits } from './stack'
 
 /* Runs on real git histories, so merges, stacks and diverged branches have the shape git gives them. */
 
@@ -117,4 +117,35 @@ test('orders a chain from the first PR to merge to the last, from any PR in it',
   const stack = buildStack([pr(9, 'a'), pr(5, 'b'), pr(7, 'c'), pr(1, 'alone')])
   for (const id of [9, 5, 7]) expect(mergeOrder(stack, id)).toEqual([9, 5, 7])
   expect(mergeOrder(stack, 1)).toEqual([1])
+})
+
+test('a PR merged into mine stays below it after it gains commits, even with a branch merged into both', () => {
+  branch('side', 'release')
+  commit('side')
+  branch('base-pr', 'release')
+  commit('a')
+  merge('side')
+  branch('mine', 'release')
+  commit('m')
+  merge('base-pr')
+  on('base-pr')
+  commit('a 2')
+  const prs = [pr(1, 'mine'), pr(2, 'base-pr')]
+  expect(summary(prs, 1)).toEqual([{ prId: 2, via: 'contains', commits: 3, behind: 1 }])
+  expect(summary(prs, 2)).toEqual([])
+})
+
+test('splits a stack into the PRs to merge before this one and the PRs built on it, and leaves out siblings', () => {
+  branch('a', 'release')
+  commit('a')
+  branch('b', 'a')
+  commit('b')
+  branch('c', 'b')
+  commit('c')
+  branch('sibling', 'a')
+  commit('sibling')
+  const stack = buildStack([pr(1, 'a'), pr(2, 'b'), pr(3, 'c'), pr(4, 'sibling')])
+  expect(around(stack, 2)).toEqual({ before: [1], after: [3] })
+  expect(around(stack, 3)).toEqual({ before: [1, 2], after: [] })
+  expect(around(stack, 1)).toEqual({ before: [], after: [2, 3, 4] })
 })

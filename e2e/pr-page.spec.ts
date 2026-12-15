@@ -6,81 +6,16 @@ const THREADS = /pullRequests\/6\/threads\?/
 const filterOf = (page: Page) => page.locator('.repos-activity-filter-dropdown button')
 const clipboard = (page: Page) => page.evaluate(() => navigator.clipboard.readText())
 
-/** Answers writes to the PR. Reads still go to the live service. */
-async function mockPrWrites(context: BrowserContext, answer: { status: number; json: unknown }): Promise<Captured[]> {
-  const writes: Captured[] = []
-  await context.route(/pullRequests\/6\?/, async (route) => {
-    const request = route.request()
-    if (request.method() === 'GET') return route.fallback()
-    writes.push({ method: request.method(), url: request.url(), body: request.postDataJSON() as unknown })
-    await route.fulfill(answer)
-  })
-  return writes
-}
-
-const changeButton = (page: Page) => page.getByRole('button', { name: 'Change target branch' })
-const search = (page: Page) => page.getByRole('combobox', { name: 'Find a branch' })
-
-test('the header copies the target branch, and changes it after one confirmation', async ({ context, page }) => {
-  await signInAs(context, LIVE.authorId)
-  await mockJson(context, THREADS, { value: [] })
-  const writes = await mockPrWrites(context, { status: 200, json: {} })
-  await page.goto(PR)
-
-  await page.getByRole('button', { name: 'Copy target branch' }).click()
-  await expect(page.getByText('Copied to clipboard!')).toBeVisible()
-  expect(await clipboard(page)).toBe('main')
-
-  await changeButton(page).click()
-  await expect(page.getByRole('option', { name: /^main/ })).toContainText('current')
-  await expect(page.getByRole('option', { name: 'workitem-5-create-beautiful-webpage' })).toHaveCount(0)
-  await page.keyboard.press('Escape')
-  await expect(search(page)).toHaveCount(0)
-  await expect(changeButton(page)).toBeFocused()
-
-  await page.keyboard.press('Enter')
-  await page.keyboard.type('workitem-9')
-  await expect(page.getByRole('option')).toHaveCount(2)
-  await page.keyboard.press('ArrowDown')
-  await page.keyboard.press('Enter')
-  const confirm = page.getByRole('dialog', { name: 'Change target branch' })
-  await expect(confirm).toContainText('Change the target branch of !6?')
-  await expect(confirm).toContainText('main')
-  await expect(confirm).toContainText('workitem-9-python-subtraction-script')
-  expect(writes).toEqual([])
-
-  const reloaded = page.waitForEvent('load')
-  await page.getByRole('button', { name: 'Change target', exact: true }).click()
-  await reloaded
-  expect(writes).toEqual([
-    {
-      method: 'PATCH',
-      url: expect.stringContaining('/_apis/git/repositories/repo-demo-02/pullRequests/6?api-version=7.1'),
-      body: { targetRefName: 'refs/heads/workitem-9-python-subtraction-script' },
-    },
-  ])
-})
-
-test('the change popover shows why Azure DevOps refused', async ({ context, page }) => {
-  await signInAs(context, LIVE.authorId)
-  const message = 'TF401179: An active pull request for the source and target branch already exists.'
-  const writes = await mockPrWrites(context, { status: 409, json: { message } })
-  await page.goto(PR)
-  await changeButton(page).click()
-  await page.getByRole('option', { name: 'workitem-4-test' }).click()
-  await page.getByRole('button', { name: 'Change target', exact: true }).click()
-  await expect(page.getByRole('alert')).toHaveText(message)
-  expect(writes).toHaveLength(1)
-})
-
-test('signed out: opens on the active comments, copies one comment, and offers no change of target', async ({ page }) => {
+test('signed out: opens on the active comments, copies the target branch, and copies one comment', async ({ page }) => {
   await page.goto(PR)
   await expect(filterOf(page)).toHaveText('Active comments (18)')
   await expect(page.locator('#__bolt-active_comments')).toHaveCount(0)
   await expect(page.locator('html')).not.toHaveClass(/azx-filtering/)
   expect(await page.locator('.repos-pr-details-page').evaluate((element) => element.scrollTop)).toBe(0)
-  await expect(page.getByRole('button', { name: 'Copy target branch' })).toBeVisible()
-  await expect(changeButton(page)).toHaveCount(0)
+
+  await page.getByRole('button', { name: 'Copy target branch' }).click()
+  await expect(page.getByText('Copied to clipboard!')).toBeVisible()
+  expect(await clipboard(page)).toBe('main')
 
   // Thread 22 is the second newest. Its native link names the id that the prompt must carry.
   const thread = page.locator('.activity-feed-list .repos-discussion-thread').nth(1)
@@ -236,6 +171,11 @@ interface StackedPr {
   source: string
   target: string
   commits: string[]
+  isDraft?: boolean
+  /** Reviewer votes, such as 10 for an approval. */
+  votes?: number[]
+  /** Statuses of the required checks. */
+  checks?: string[]
 }
 
 /** Answers the active PRs and their commit lists. `commits` is newest first, and its first entry is the branch head. */
@@ -245,6 +185,8 @@ async function mockStack(context: BrowserContext, prs: StackedPr[]) {
       pullRequestId: pr.id,
       title: pr.title,
       status: 'active',
+      isDraft: pr.isDraft ?? false,
+      reviewers: (pr.votes ?? []).map((vote) => ({ vote })),
       createdBy: { id: LIVE.authorId, displayName: 'copilot' },
       sourceRefName: `refs/heads/${pr.source}`,
       targetRefName: `refs/heads/${pr.target}`,
@@ -259,30 +201,39 @@ async function mockStack(context: BrowserContext, prs: StackedPr[]) {
     const own = query.has('searchCriteria.historyMode') ? pr.commits.filter((commit) => commit.startsWith(pr.source)) : pr.commits
     return { value: own.map((commitId) => ({ commitId, comment: commitId, author: { name: 'x', date: '2026-12-11T10:00:00Z' } })) }
   })
+  await mockJson(context, POLICIES, ({ url }: Captured) => {
+    const id = Number(/CodeReviewId\/[^/]+\/(\d+)/.exec(decodeURIComponent(url))![1])
+    const checks = prs.find((pr) => pr.id === id)?.checks ?? []
+    return { value: checks.map((status) => ({ status, configuration: { isEnabled: true, isBlocking: true, type: { displayName: 'Build' } } })) }
+  })
 }
 
-test('the stack bar shows the merge order and how each PR is tied to this one, on every tab', async ({ context, page }) => {
+test('the stack bar says which PRs to merge first and how each stands, and which PRs build on this one, on every tab', async ({
+  context,
+  page,
+}) => {
   await mockStack(context, [
-    { id: 5, title: 'Core service for webhooks', source: 'core', target: 'main', commits: ['core3', 'core2', 'core1'] },
+    { id: 5, title: 'Core service for webhooks', source: 'core', target: 'main', commits: ['core3', 'core2', 'core1'], votes: [10, 0], checks: ['approved', 'rejected'] },
     { id: 6, title: 'Copilot Generated PR for work item #5', source: 'mine', target: 'base', commits: ['mine2', 'mine1', 'core1'] },
-    { id: 7, title: 'Base branch', source: 'base', target: 'main', commits: ['base1'] },
+    { id: 7, title: 'Base branch', source: 'base', target: 'main', commits: ['base1'], isDraft: true, checks: ['approved'] },
     { id: 8, title: 'Docs on top', source: 'docs', target: 'main', commits: ['docs1', 'mine2', 'mine1', 'core1'] },
     { id: 9, title: 'Not related', source: 'other', target: 'main', commits: ['other1'] },
   ])
   await page.goto(PR)
-  const steps = page.getByRole('navigation', { name: 'Merge order' }).getByRole('listitem')
+  const bar = page.getByRole('region', { name: 'Merge order' })
+  const first = bar.getByRole('listitem')
   const expected = [
-    /1.*!5 Core service for webhooks.*its commits are in this PR.*2 commits behind/,
-    /2.*!7 Base branch.*this PR targets its branch$/,
-    /3.*!6 This PR$/,
-    /4.*!8 Docs on top.*this PR's commits are in it$/,
+    /^!5 Core service for webhooks.*copilot.*1 approval.*1 of 2 required checks failed$/,
+    /^!7 Base branch.*copilot.*Draft.*No approvals yet.*Required checks passed$/,
   ]
-  await expect(steps).toHaveText(expected)
-  await expect(steps.nth(2)).toHaveAttribute('aria-current', 'step')
-  await expect(steps.first().getByRole('link')).toHaveAttribute('href', `${LIVE.repo}/pullrequest/5`)
+  await expect(bar).toContainText('Merge these first, in this order')
+  await expect(first).toHaveText(expected)
+  await expect(first.first().getByRole('link')).toHaveAttribute('href', `${LIVE.repo}/pullrequest/5`)
+  await expect(bar).toContainText('!8 Docs on top builds on this PR. Merge this one first.')
+  await expect(bar).not.toContainText('Not related')
   await page.locator('#__bolt-tab-commits').click()
   await expect(page).toHaveURL(/_a=commits/)
-  await expect(steps).toHaveText(expected)
+  await expect(first).toHaveText(expected)
 })
 
 test('a PR that stands alone has no stack bar', async ({ context, page }) => {
@@ -293,7 +244,7 @@ test('a PR that stands alone has no stack bar', async ({ context, page }) => {
   await page.goto(PR)
   await expect(page.getByRole('button', { name: 'Copy target branch' })).toBeVisible()
   await page.waitForTimeout(1500)
-  await expect(page.getByRole('navigation', { name: 'Merge order' })).toHaveCount(0)
+  await expect(page.getByRole('region', { name: 'Merge order' })).toHaveCount(0)
 })
 
 test('works after a click in the PR list, and offers each comment prompt when there are several', async ({ context, page }) => {

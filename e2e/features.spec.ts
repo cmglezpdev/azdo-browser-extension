@@ -69,8 +69,7 @@ const VISITS: Visit[] = [
     native: (page) => page.locator('.activity-feed-list .repos-discussion-thread'),
     ours: (page) => [
       button(page, 'Copy target branch'),
-      button(page, 'Change target branch'),
-      page.getByRole('navigation', { name: 'Merge order' }),
+      page.getByRole('region', { name: 'Merge order' }),
       page.getByRole('list', { name: 'Waiting on' }).getByRole('link', { name: /^!7 / }),
       page.locator('.azx-work-time').getByText('3.5h / 8h'),
       page.locator('.repos-pr-header').getByRole('button', { name: 'Copy prompt' }),
@@ -175,17 +174,6 @@ test('without the preview, the avatars open no card and the native tooltip of th
   const box = (await authors.boundingBox())!
   await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2)
   await expect(page).toHaveURL(new RegExp(`/pullrequest/${LIVE.prId}`))
-})
-
-test('the two target branch buttons turn off on their own', async ({ context, page }) => {
-  await signInAs(context, LIVE.authorId)
-  await saveSettings(context, only('copyTarget'))
-  await page.goto(PR)
-  await expect(button(page, 'Copy target branch')).toBeVisible()
-  await expect(button(page, 'Change target branch')).toHaveCount(0)
-  await saveSettings(context, only('changeTarget'))
-  await expect(button(page, 'Change target branch')).toBeVisible()
-  await expect(button(page, 'Copy target branch')).toHaveCount(0)
 })
 
 test('the prompt menu and the prompts of the comments turn off on their own', async ({ context, page }) => {

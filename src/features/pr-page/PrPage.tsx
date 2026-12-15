@@ -9,15 +9,15 @@ import { ThreadPrompts } from './ThreadPrompts'
 import './pr-page.css'
 
 export function PrPage({ route, settings }: { route: PrRoute; settings: Settings }) {
-  const { openActiveComments, copyTarget, changeTarget, mergeOrder, promptMenu, commentPrompts } = settings
-  const needsPr = openActiveComments || copyTarget || changeTarget || promptMenu || commentPrompts
+  const { openActiveComments, copyTarget, mergeOrder, promptMenu, commentPrompts } = settings
+  const needsPr = openActiveComments || copyTarget || promptMenu || commentPrompts
   const { data: pr } = usePullRequest(route.repoRef, route.prId, needsPr)
   return (
     <>
       {mergeOrder && <StackBar repoRef={route.repoRef} prId={route.prId} />}
       {pr && (
         <>
-          <TargetBranch pr={pr} settings={settings} />
+          {copyTarget && <TargetBranch pr={pr} />}
           {promptMenu && <PromptMenu pr={pr} settings={settings} />}
           {openActiveComments && <DefaultFilter pr={pr} settings={settings} />}
           {commentPrompts && route.tab === 'overview' && <ThreadPrompts pr={pr} settings={settings} />}
