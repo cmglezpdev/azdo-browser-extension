@@ -135,9 +135,6 @@ export async function getActivePullRequests(repoRef: RepoRef): Promise<PullReque
   return value.map((raw) => toPullRequest(repoRef, raw))
 }
 
-export const setTargetBranch = (repoRef: RepoRef, prId: number, targetRef: string) =>
-  request(`${repoApi(repoRef)}/pullRequests/${prId}?${API}`, { method: 'PATCH', body: { targetRefName: targetRef } })
-
 interface RawThread {
   id: number
   status?: string
@@ -189,11 +186,6 @@ export async function getConflicts({ repoRef, id }: PullRequest): Promise<Confli
   const url = `${repoApi(repoRef)}/pullRequests/${id}/conflicts?excludeResolved=true&$top=500&api-version=7.1-preview.1`
   const { value } = await request<{ value: { conflictType: string; conflictPath: string }[] }>(url)
   return value.map(({ conflictType, conflictPath }) => ({ path: conflictPath, changes: toChanges(conflictType) }))
-}
-
-export async function findBranches(repoRef: RepoRef, text: string): Promise<string[]> {
-  const url = `${repoApi(repoRef)}/refs?${query({ filter: 'heads/', filterContains: text, $top: 50 })}`
-  return (await request<{ value: { name: string }[] }>(url)).value.map((ref) => ref.name)
 }
 
 interface RawCommit {

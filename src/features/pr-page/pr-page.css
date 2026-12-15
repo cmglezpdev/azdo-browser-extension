@@ -2,11 +2,9 @@
 
 .azx-tip { pointer-events: none; }
 
-.azx-target, .azx-thread-prompt, .azx-prompt-menu { display: inline-flex; align-items: center; }
+.azx-thread-prompt, .azx-prompt-menu { display: inline-flex; align-items: center; }
 
-/* Header. The native copy button next to the source branch has the same size. */
-.azx-target { gap: 2px; margin-left: 4px; }
-.azx-target .bolt-clipboard-button .bolt-button.icon-only { padding: 2px; }
+/* Header */
 .azx-prompt-menu { flex-shrink: 0; }
 
 /* Menus */
@@ -30,23 +28,6 @@
 .azx-menu button[role='menuitemcheckbox'] { position: relative; padding-left: 36px; }
 .azx-check { position: absolute; left: 12px; }
 .azx-reason { color: var(--text-secondary-color, GrayText); font-size: 12px; line-height: 16px; }
-
-/* Change target */
-.azx-change-target { width: 340px; padding: 8px; }
-.azx-search { border-color: var(--palette-black-alpha-20, rgba(0, 0, 0, 0.2)); }
-.azx-search:focus-within { border-color: var(--communication-background, Highlight); }
-.azx-options { max-height: 260px; margin: 4px 0 0; padding: 0; overflow-y: auto; list-style: none; }
-.azx-options li { display: flex; align-items: center; gap: 8px; padding: 6px 8px; border-radius: 3px; cursor: pointer; }
-.azx-options li[aria-selected='true'] { background: color-mix(in srgb, currentColor 8%, transparent); }
-.azx-options li[aria-disabled='true'] { cursor: default; }
-.azx-note { margin: 0; padding: 12px 8px 8px; }
-.azx-error { margin: 8px; color: var(--status-error-text, #da0a00); overflow-wrap: anywhere; }
-
-.azx-confirm { padding: 8px; }
-.azx-confirm dl { display: grid; grid-template-columns: auto 1fr; gap: 4px 12px; margin: 12px 0 16px; }
-.azx-confirm dd { margin: 0; overflow-wrap: anywhere; }
-.azx-confirm .azx-error { margin: 0 0 12px; }
-.azx-actions { justify-content: flex-end; gap: 8px; }
 
 /* Stack bar */
 .azx-stack { display: block; padding: 0 32px 8px; color: var(--text-primary-color, CanvasText); font-size: 14px; }

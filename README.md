@@ -24,8 +24,6 @@ Every feature is on at first. You can turn each one off in the [settings](#setti
 | --- | --- |
 | **Active comments first** | Opens the discussion on **Active comments**. It stays on **Show everything** when there are none. |
 | **Fold resolved comments and pushes** | Each resolved comment is one line with its file, and neighbours share one bar. Each push is one line with the titles of its commits. Click to open them. Active comments stay in full. |
-| **Copy the target branch** | Adds a copy button next to the target branch in the header. |
-| **Change the target branch** | Search for a branch and confirm, without leaving the header. |
 | **Close bot summaries** | Closes a review bot's "has reviewed your changes" and summary comments, with an undo. It never closes a finding, and never closes again what you reopened. By default it acts only on pull requests you created. |
 | **Merge order** | Shows the open pull requests tied to this one, in the order to merge them. It says how each one is tied to yours and how many commits you are behind. |
 | **Waiting on** | A section in the sidebar lists the pull requests that this one waits on, with their live status. They can be in another organization. The list is every pull request that the author links to, in the description or in a comment. To change it, edit that text. The X hides one in your browser only, and the **hidden** line at the bottom brings it back. |
@@ -102,7 +100,7 @@ The **Waiting on** section writes nothing to the pull request. What you hide the
 
 ## Status
 
-This is an early version. The browser tests run against live public Azure DevOps projects with nobody signed in. Actions that need an account, such as closing a comment or changing the target branch, are tested with simulated responses.
+This is an early version. The browser tests run against live public Azure DevOps projects with nobody signed in. Actions that need an account, such as closing a comment, are tested with simulated responses.
 
 ## Development
 

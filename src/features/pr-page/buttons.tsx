@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useState } from 'react'
 import { useToast } from '@/app/toast'
 import { Floating } from './Floating'
 
@@ -53,14 +53,3 @@ export const IconButton = ({ icon, label, onClick, expanded }: IconButtonProps) 
     </span>
   </button>
 )
-
-export function CopyButton({ label, text }: { label: string; text: string }) {
-  const ref = useRef<HTMLDivElement>(null)
-  const { copied, copy } = useCopy()
-  return (
-    <div ref={ref} className="bolt-clipboard-button">
-      <IconButton icon="Copy" label={label} onClick={() => copy(text)} />
-      {copied && <CopiedTip anchor={ref.current!} />}
-    </div>
-  )
-}
