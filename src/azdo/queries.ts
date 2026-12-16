@@ -2,6 +2,7 @@ import { keepPreviousData, QueryClient, useInfiniteQuery, useQueries, useQuery }
 import { useEffect, useMemo, useRef } from 'react'
 import { joinHistory, traceLines, type Origin } from '@/domain/blame'
 import type { Commit, PullRequest, RepoRef, Thread } from '@/domain/model'
+import { parseOrg } from '@/domain/org'
 import { classifyFiles, type FileOwner } from '@/domain/ownership'
 import { buildStack, type Dependency, type PrCommits, type Stack } from '@/domain/stack'
 import * as azdo from './client'
@@ -34,9 +35,12 @@ export const keys = {
 export const useMe = (orgUrl: string, enabled = true) =>
   useQuery({ queryKey: keys.me(orgUrl), queryFn: () => azdo.getMe(orgUrl), ...FOREVER, enabled })
 
+const isPageOrg = (orgUrl: string) => orgUrl.toLowerCase() === parseOrg(location.href)?.url.toLowerCase()
+
+/** The page reads its own organization. Another one goes through the service worker, which may hold a token for it. */
 const prQuery = (repoRef: RepoRef, prId: number) => ({
   queryKey: keys.pr(repoRef, prId),
-  queryFn: () => (new URL(repoRef.orgUrl).origin === location.origin ? azdo.getPullRequest : getPullRequestFromOtherOrg)(repoRef, prId),
+  queryFn: () => (isPageOrg(repoRef.orgUrl) ? azdo.getPullRequest : getPullRequestFromOtherOrg)(repoRef, prId),
 })
 
 export const usePullRequest = (repoRef: RepoRef, prId: number, enabled = true) => useQuery({ ...prQuery(repoRef, prId), enabled })

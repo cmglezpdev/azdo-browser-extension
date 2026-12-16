@@ -13,7 +13,7 @@ interface Question {
 
 type Answer = { pr: PullRequest } | { status: number | null; message: string }
 
-const ORG_URL = /^https:\/\/[\w-]+\.visualstudio\.com$/i
+const ORG_URL = /^https:\/\/(?:[\w-]+\.visualstudio\.com|dev\.azure\.com\/[\w-]+)$/i
 
 const isQuestion = (message: unknown): message is Question => {
   const { type, repoRef, prId } = (message ?? {}) as Partial<Question>
