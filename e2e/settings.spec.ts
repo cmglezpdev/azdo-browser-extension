@@ -162,3 +162,56 @@ test('two settings pages changing different settings keep both changes', async (
   await expect(page.getByRole('radio', { name: 'Off' })).toBeChecked()
   await expect(other.getByLabel('Bot names')).toHaveValue('Cursor\nCodeRabbit')
 })
+
+test('a token is checked with Azure DevOps before it is saved, and a turned-down one is not saved', async ({ context, page }) => {
+  const accepted = ['good', 'newer']
+  const sent: (string | undefined)[] = []
+  await context.route(/consultations(?:\.visualstudio\.com)?\/_apis\/connectionData/i, (route) => {
+    const authorization = route.request().headers()['authorization']
+    sent.push(authorization)
+    const ok = accepted.some((token) => authorization === `Basic ${btoa(`:${token}`)}`)
+    return ok
+      ? route.fulfill({ json: { authenticatedUser: { id: 'ana', providerDisplayName: 'Ana Pérez', descriptor: 'aad.ana' } } })
+      : route.fulfill({ status: 401, json: { message: 'TF400813' } })
+  })
+  const stored = async () => {
+    const worker = context.serviceWorkers()[0] ?? (await context.waitForEvent('serviceworker'))
+    return worker.evaluate(() => (globalThis as any).chrome.storage.local.get(null) as Promise<Record<string, { token: string; account: string }>>)
+  }
+  await openSettings(context, page)
+  const status = page.getByRole('status').filter({ hasText: /token|Works/ })
+  const saved = page.getByRole('list', { name: 'Saved tokens' }).getByRole('listitem')
+
+  await page.getByLabel('Organization URL').fill('dev.azure.com/consultations/hue_out_there')
+  await expect(page.getByRole('link', { name: 'Create a token in consultations' })).toHaveAttribute(
+    'href',
+    'https://dev.azure.com/consultations/_usersSettings/tokens',
+  )
+  await page.getByLabel('Token', { exact: true }).fill('expired')
+  await page.getByRole('button', { name: 'Check and save' }).click()
+  await expect(status).toHaveText(/^consultations turned down this token\..*Nothing was saved\.$/)
+  expect(sent).toEqual([`Basic ${btoa(':expired')}`])
+  expect(await stored()).toEqual({})
+  await expect(saved).toHaveCount(0)
+
+  await page.getByLabel('Token', { exact: true }).fill('good')
+  await page.getByRole('button', { name: 'Check and save' }).click()
+  await expect(status).toHaveText('Works, signed in as Ana Pérez')
+  await expect(page.getByLabel('Token', { exact: true })).toHaveValue('')
+  await expect(saved).toHaveText([/^consultationsAna Pérez · added /])
+  expect(await stored()).toMatchObject({ 'org-token:consultations': { token: 'good', account: 'Ana Pérez' } })
+
+  await page.getByLabel('Organization URL').fill('https://Consultations.visualstudio.com')
+  await page.getByLabel('Token', { exact: true }).fill('newer')
+  await page.getByRole('button', { name: 'Check and save' }).click()
+  await expect(status).toHaveText('Works, signed in as Ana Pérez')
+  expect(await stored()).toMatchObject({ 'org-token:consultations': { token: 'newer' } })
+  await page.reload()
+  await expect(saved).toHaveCount(1)
+
+  await saved.getByRole('button', { name: 'Remove' }).click()
+  await expect(saved).toHaveCount(0)
+  await page.getByRole('button', { name: 'Undo' }).click()
+  await expect(saved).toHaveText([/^consultationsAna Pérez/])
+  expect(await stored()).toMatchObject({ 'org-token:consultations': { token: 'newer' } })
+})

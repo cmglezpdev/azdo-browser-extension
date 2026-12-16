@@ -2,6 +2,7 @@ import { Fragment, useId, useState, type ReactNode } from 'react'
 import { FEATURE_GROUPS } from '@/app/features'
 import { DEFAULT_SETTINGS, type Settings } from '@/app/settings'
 import { Prompts } from './Prompts'
+import { Tokens } from './Tokens'
 import { useDraft, type SaveStatus } from './useDraft'
 
 const AUTO_CLOSE: { value: Settings['autoCloseBotSummaries']; label: string; hint: string }[] = [
@@ -84,6 +85,8 @@ export function Options() {
       </Section>
 
       <Prompts prompts={settings.prompts} onChange={(prompts) => change({ prompts })} />
+
+      <Tokens />
     </main>
   )
 }
