@@ -76,6 +76,11 @@ export interface Requests {
   'azx:show-file': { path: string; text: string }
   /** Sent to an element that shows a file. Frees the editor. */
   'azx:close-file': null
+  /**
+   * Sent to a code editor or file view. Widens the end of one line by `width` pixels, so the editor scrolls far
+   * enough to show what we draw there. Null gives the room back.
+   */
+  'azx:reserve-line-end': { side: 'left' | 'right'; line: number; width: number } | null
 }
 
 export const send = <K extends keyof Requests>(target: Element, type: K, detail: Requests[K]) =>
