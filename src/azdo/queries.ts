@@ -49,11 +49,14 @@ export type PrState =
   | { kind: 'loading' }
   | { kind: 'known'; pr: PullRequest }
   | { kind: 'signed-out' }
+  /** The token saved for the organization expired or was revoked. */
+  | { kind: 'token-rejected' }
   | { kind: 'failed'; status: number | null }
 
 function toPrState({ data, error }: { data?: PullRequest; error: Error | null }): PrState {
   // The data that an error leaves behind is old.
   if (error) {
+    if (error instanceof azdo.TokenRejected) return { kind: 'token-rejected' }
     const status = error instanceof azdo.AzdoError ? error.status : null
     return status === 401 ? { kind: 'signed-out' } : { kind: 'failed', status }
   }
