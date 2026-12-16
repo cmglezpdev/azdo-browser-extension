@@ -25,7 +25,7 @@ export interface Run {
 
 export type Tone = 'good' | 'pending' | 'running' | 'bad' | 'neutral'
 
-/** What the pill can say, in the order that a PR meets them. The user can hide each one. */
+/** What the status can say, in the order that a PR meets them. The user can hide each one. */
 export const STATUSES = [
   { key: 'noWorkItem', label: 'Needs a work item' },
   { key: 'needsApproval', label: 'Needs approval' },
@@ -87,7 +87,7 @@ export function requiredCounts(checks: readonly Check[]): RequiredChecks {
   return { passed, failed, running: required.length - passed - failed }
 }
 
-/** Short, because the pill shares the title's line. The card has the full name. */
+/** Short, because it heads the card above the full names. */
 const FAILED: Record<CheckKind, (check: Check) => Summary> = {
   workItems: () => ({ key: 'noWorkItem', tone: 'bad', text: 'No work item' }),
   reviewers: () => ({ key: 'changesRequested', tone: 'bad', text: 'Changes requested' }),

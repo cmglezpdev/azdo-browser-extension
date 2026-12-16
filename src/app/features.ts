@@ -21,7 +21,7 @@ const GROUPS = [
       {
         key: 'prStatus',
         label: 'Status',
-        hint: 'A pill after the title with the step that each pull request waits on, such as the stage of its build. Hover it for every step.',
+        hint: 'An icon before the title for the step that each pull request waits on, such as the step its build runs. Hover it to read it, with every step.',
       },
     ],
   },

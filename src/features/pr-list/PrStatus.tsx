@@ -45,7 +45,6 @@ const STAGE_WORDS: Record<StageState, string> = {
   canceled: 'Canceled',
 }
 
-const PILL = 'azx-status-pill bolt-pill flex-row flex-center flex-noshrink standard compact'
 
 function RowStatus({ title, pr, hidden }: { title: HTMLElement; pr: PullRequest; hidden: readonly StatusKey[] }) {
   const { data: checks } = useChecks(pr)
@@ -58,23 +57,24 @@ function RowStatus({ title, pr, hidden }: { title: HTMLElement; pr: PullRequest;
   if (hidden.includes(summary.key)) return null
   return (
     <>
-      <Slot anchor={title} place="afterOurs" className="azx-pr-status">
+      <Slot anchor={title} place="before" className="azx-pr-status">
         <button
           ref={setButton}
           type="button"
-          className={PILL}
+          className="azx-status-button"
           aria-haspopup="dialog"
           aria-expanded={expanded}
           aria-label={`Status: ${summary.text}`}
         >
-          <span className="bolt-pill-content">
-            <ToneIcon tone={summary.tone} />
-            {summary.text}
-          </span>
+          <StatusIcon status={summary.key} tone={summary.tone} />
         </button>
       </Slot>
       {button && (
         <HoverCard area={button} source={button} role="dialog" label={`Status of pull request ${pr.id}`} className="azx-status-card" onOpenChange={setExpanded}>
+          <p className="azx-status-heading">
+            <StatusIcon status={summary.key} tone={summary.tone} />
+            {summary.text}
+          </p>
           {checks.length === 0 && <p className="azx-status-note">No branch policies apply to it</p>}
           <ol className="azx-status-steps">
             {byKind(checks).map((check, index) => {
@@ -147,5 +147,81 @@ const ToneIcon = ({ tone }: { tone: Tone }) => (
     aria-hidden="true"
   >
     {GLYPHS[tone]}
+  </svg>
+)
+
+const CIRCLE = <circle cx="8" cy="8" r="6" />
+const PERSON = (
+  <>
+    <circle cx="8" cy="5.5" r="2.5" />
+    <path d="M3 13.5c.6-2.6 2.6-4 5-4s4.4 1.4 5 4" />
+  </>
+)
+
+/** The shape says which step, the color says how it stands. */
+const STATUS_GLYPHS: Record<StatusKey, ReactNode> = {
+  noWorkItem: (
+    <>
+      <path d="M6.8 9.2a2.8 2.8 0 0 0 4 0l2-2a2.8 2.8 0 0 0-4-4l-.9.9" />
+      <path d="M9.2 6.8a2.8 2.8 0 0 0-4 0l-2 2a2.8 2.8 0 0 0 4 4l.9-.9" />
+    </>
+  ),
+  needsApproval: PERSON,
+  changesRequested: PERSON,
+  openComments: <path d="M2.5 3.5h11v7.5h-6l-3 2.5V11h-2z" />,
+  needsBuild: (
+    <>
+      {CIRCLE}
+      <path d="M6.8 5.6v4.8L10.4 8z" />
+    </>
+  ),
+  building: (
+    <>
+      <circle cx="8" cy="8" r="6" opacity="0.3" />
+      <path className="azx-spin" d="M8 2a6 6 0 0 1 6 6" />
+    </>
+  ),
+  buildFailed: (
+    <>
+      {CIRCLE}
+      <path d="M5.8 5.8l4.4 4.4m0-4.4l-4.4 4.4" />
+    </>
+  ),
+  buildExpired: (
+    <>
+      {CIRCLE}
+      <path d="M8 4.8V8l2.2 1.6" />
+    </>
+  ),
+  otherCheck: <path d="M8 2l5 2v4c0 3-2.2 5-5 6-2.8-1-5-3-5-6V4z" />,
+  checksFailed: (
+    <>
+      {CIRCLE}
+      <path d="M8 4.8v3.8M8 11v.2" />
+    </>
+  ),
+  ready: (
+    <>
+      {CIRCLE}
+      <path d="M5.4 8.2l1.8 1.8 3.4-3.6" />
+    </>
+  ),
+}
+
+const StatusIcon = ({ status, tone }: { status: StatusKey; tone: Tone }) => (
+  <svg
+    className="azx-tone-icon"
+    data-tone={tone}
+    width="16"
+    height="16"
+    viewBox="0 0 16 16"
+    fill="none"
+    stroke="currentColor"
+    strokeWidth="1.6"
+    strokeLinecap="round"
+    strokeLinejoin="round"
+    aria-hidden="true"
+  >
+    {STATUS_GLYPHS[status]}
   </svg>
 )

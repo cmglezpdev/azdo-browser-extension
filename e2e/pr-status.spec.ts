@@ -52,9 +52,9 @@ test('each row says which step it waits on, and the card lists every step and st
   const timelines = await mockJson(context, /\/build\/builds\/501\/timeline/, TIMELINE)
   await page.goto(LIST)
 
-  await expect(status(page, 41)).toHaveText('CI · Test')
-  await expect(status(page, 42)).toHaveText('Open comments')
-  await expect(status(page, 43)).toHaveText('Auto-completing')
+  await expect(status(page, 41)).toHaveAccessibleName('Status: CI · Test')
+  await expect(status(page, 42)).toHaveAccessibleName('Status: Open comments')
+  await expect(status(page, 43)).toHaveAccessibleName('Status: Auto-completing')
   expect(timelines.length).toBeGreaterThan(0)
   expect(evaluations.length).toBe(3)
 
@@ -62,6 +62,7 @@ test('each row says which step it waits on, and the card lists every step and st
   const card = page.getByRole('dialog', { name: 'Status of pull request 41' })
   await expect(card).toBeVisible()
   await expect(status(page, 41)).toHaveAttribute('aria-expanded', 'true')
+  await expect(card.locator('.azx-status-heading')).toHaveText('CI · Test')
   await expect(card.locator('.azx-status-steps > li > .azx-status-step')).toHaveText([
     'Work items must be linkedPassed',
     'At least 2 reviewers must approvePassed',
@@ -76,7 +77,7 @@ test('each row says which step it waits on, and the card lists every step and st
   await expect(card).toBeHidden()
 })
 
-test('a status that the user hid shows no pill', async ({ context, page }) => {
+test('a status that the user hid shows no icon', async ({ context, page }) => {
   await saveSettings(context, { hiddenStatuses: ['openComments'] })
   await mockPrList(context, { active: [{ id: 41 }, { id: 42 }] })
   const evaluations = await mockJson(context, /\/policy\/evaluations\?/, ({ url }: Captured) => {
@@ -86,7 +87,7 @@ test('a status that the user hid shows no pill', async ({ context, page }) => {
   await mockJson(context, /\/build\/builds\/501\/timeline/, TIMELINE)
   await page.goto(LIST)
 
-  await expect(status(page, 41)).toHaveText('CI · Test')
+  await expect(status(page, 41)).toHaveAccessibleName('Status: CI · Test')
   await expect.poll(() => evaluations.some(({ url }) => decodeURIComponent(url).endsWith('/42&api-version=7.1-preview.1'))).toBe(true)
   await page.waitForTimeout(500)
   await expect(status(page, 42)).toHaveCount(0)

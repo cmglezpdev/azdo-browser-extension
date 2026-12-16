@@ -38,7 +38,7 @@ export function Options() {
                   {key === 'prStatus' && settings.prStatus && (
                     <fieldset className="nested">
                       <legend>Statuses to show</legend>
-                      <p className="hint">A row whose status is off shows no pill.</p>
+                      <p className="hint">A row whose status is off shows no icon.</p>
                       {STATUSES.map((status) => (
                         <label key={status.key} className="choice">
                           <input

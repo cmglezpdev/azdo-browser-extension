@@ -98,10 +98,25 @@
 }
 .azx-tooltip-note { margin-top: 4px; }
 
-.azx-pr-status { display: flex; flex: none; gap: 4px; margin-left: 8px; }
-.azx-status-pill { border: 0; color: inherit; font: inherit; cursor: default; }
-.azx-status-pill.bolt-pill > .bolt-pill-content { display: flex; align-items: center; gap: 4px; padding: 0; line-height: 16px; }
-.azx-status-pill:focus-visible { outline: 2px solid var(--focus-border-color, rgba(0, 120, 212, 1)); outline-offset: 0; }
+.azx-pr-status { display: flex; flex: none; margin-right: 4px; margin-left: -4px; }
+.azx-status-button {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 22px;
+  height: 22px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: none;
+  cursor: default;
+}
+.azx-status-button:hover, .azx-status-button[aria-expanded='true'] { background: var(--palette-black-alpha-6, rgba(0, 0, 0, 0.06)); }
+.azx-status-button:focus-visible { outline: 2px solid var(--focus-border-color, rgba(0, 120, 212, 1)); outline-offset: 0; }
+.azx-status-heading { display: flex; align-items: center; gap: 8px; margin: 0 0 6px; padding-bottom: 6px; border-bottom: 1px solid var(--border-subtle-color, rgba(0, 0, 0, 0.08)); font-weight: 600; }
+.azx-spin { transform-origin: 8px 8px; animation: azx-spin 1s linear infinite; }
+@keyframes azx-spin { to { transform: rotate(360deg); } }
+@media (prefers-reduced-motion: reduce) { .azx-spin { animation: none; } }
 
 .azx-tone-icon { flex: none; }
 .azx-tone-icon[data-tone='good'] { color: var(--status-success-text, #107c10); }
