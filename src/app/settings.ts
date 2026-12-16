@@ -1,4 +1,3 @@
-import { useEffect, useState } from 'react'
 import { browser } from 'wxt/browser'
 import { DEFAULT_TEST_GLOBS } from '@/domain/globs'
 import { DEFAULT_PROMPTS, type PromptPreset } from '@/domain/prompts'
@@ -33,13 +32,13 @@ export const DEFAULT_SETTINGS: Settings = {
  * `settings.<name>` holds the number of parts, `settings.<name>.0` and up hold the text. Each setting
  * has its own keys, so a page that saves one cannot undo what another page saved to a different one.
  */
-const PREFIX = 'settings.'
+export const PREFIX = 'settings.'
 const ITEM_BYTES = 8192
 const KEY_BYTES = 64
 /** Chrome counts an item after escaping it, and one ASCII character can grow to six bytes (`<`). */
 const PART_LENGTH = Math.floor((ITEM_BYTES - KEY_BYTES) / 6)
 
-type Stored = Record<string, unknown>
+export type Stored = Record<string, unknown>
 
 const partKey = (name: string, index: number) => `${PREFIX}${name}.${index}`
 
@@ -78,20 +77,4 @@ export async function saveSettings(change: Partial<Settings>): Promise<void> {
     for (let index = parts.length; partKey(name, index) in lastRead; index++) items[partKey(name, index)] = ''
   }
   await browser.storage.sync.set(items)
-}
-
-/** Null until the stored settings are read, so nothing acts on defaults the user has turned off. */
-export function useSettings(): Settings | null {
-  const [settings, setSettings] = useState<Settings | null>(null)
-  useEffect(() => {
-    const load = () => void loadSettings().then(setSettings)
-    const onChange = (changes: Stored) => {
-      if (Object.keys(changes).some((key) => key.startsWith(PREFIX))) load()
-    }
-    const { onChanged } = browser.storage.sync
-    onChanged.addListener(onChange)
-    load()
-    return () => onChanged.removeListener(onChange)
-  }, [])
-  return settings
 }

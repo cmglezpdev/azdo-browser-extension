@@ -12,8 +12,9 @@ import { WaitingOn } from '@/features/waiting-on/WaitingOn'
 import { WorkItemTimes } from '@/features/work-items/WorkItemTimes'
 import { FoldedFeed } from '@/features/folded-feed/FoldedFeed'
 import { parseRoute, repoUrl, type Route } from './route'
-import { useSettings, type Settings } from './settings'
+import type { Settings } from './settings'
 import { ToastProvider } from './toast'
+import { useSettings } from './useSettings'
 
 export type PrRoute = Extract<Route, { kind: 'pr' }>
 

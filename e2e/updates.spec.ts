@@ -1,0 +1,93 @@
+import type { BrowserContext, Page, Worker } from '@playwright/test'
+import { expect, saveSettings, test } from './harness'
+
+const LATEST = 'https://api.github.com/repos/cmglezpdev/refined-azdo/releases/latest'
+const releaseUrl = (version: string) => `https://github.com/cmglezpdev/refined-azdo/releases/tag/v${version}`
+
+const serviceWorker = async (context: BrowserContext) => context.serviceWorkers()[0] ?? (await context.waitForEvent('serviceworker'))
+
+/** Fails the test on any error that the service worker logs from here on. */
+function watchErrors(worker: Worker) {
+  const errors: string[] = []
+  worker.on('console', (message) => message.type() === 'error' && errors.push(message.text()))
+  return () => expect(errors).toEqual([])
+}
+
+const remember = (worker: Worker, version: string) =>
+  worker.evaluate((release) => (globalThis as any).chrome.storage.local.set({ latestRelease: release }), { version, url: releaseUrl(version) })
+
+const badge = (worker: Worker) => expect.poll(() => worker.evaluate(() => (globalThis as any).chrome.action.getBadgeText({}) as Promise<string>))
+const title = (worker: Worker) => expect.poll(() => worker.evaluate(() => (globalThis as any).chrome.action.getTitle({}) as Promise<string>))
+
+async function openSettings(worker: Worker, page: Page) {
+  await page.goto(new URL('/options.html', worker.url()).href)
+  await expect(page.getByRole('heading', { name: 'Refined AzDO' })).toBeVisible()
+}
+
+const banner = (page: Page) => page.getByRole('region', { name: /^Version .* is out$/ })
+
+test('a newer release marks the icon and shows how to update, until the check is turned off', async ({ context, page }) => {
+  const worker = await serviceWorker(context)
+  const noErrors = watchErrors(worker)
+  const installed = await worker.evaluate(() => (globalThis as any).chrome.runtime.getManifest().version as string)
+  await remember(worker, '99.0.0')
+  await badge(worker).toBe('NEW')
+  await title(worker).toBe('Refined AzDO: version 99.0.0 is out')
+
+  await openSettings(worker, page)
+  await expect(page.getByText(`Version ${installed}`, { exact: true })).toBeVisible()
+  await expect(banner(page).getByRole('heading')).toHaveText('Version 99.0.0 is out')
+  await expect(banner(page)).toContainText(`You have version ${installed}.`)
+  await expect(banner(page).getByRole('link', { name: "What's new" })).toHaveAttribute('href', releaseUrl('99.0.0'))
+  await expect(banner(page).getByRole('button', { name: 'Reload the extension' })).toBeVisible()
+
+  await page.getByRole('checkbox', { name: /^New versions/ }).uncheck()
+  await expect(banner(page)).toHaveCount(0)
+  await badge(worker).toBe('')
+  await title(worker).toBe('Refined AzDO settings')
+
+  await page.getByRole('checkbox', { name: /^New versions/ }).check()
+  await expect(banner(page)).toBeVisible()
+  await badge(worker).toBe('NEW')
+  noErrors()
+})
+
+test('a release that is not newer than this one shows nothing', async ({ context, page }) => {
+  const worker = await serviceWorker(context)
+  const installed = await worker.evaluate(() => (globalThis as any).chrome.runtime.getManifest().version as string)
+  await remember(worker, '99.0.0')
+  await badge(worker).toBe('NEW')
+  await remember(worker, installed)
+  await badge(worker).toBe('')
+  await openSettings(worker, page)
+  await expect(page.getByText(`Version ${installed}`, { exact: true })).toBeVisible()
+  await expect(banner(page)).toHaveCount(0)
+})
+
+test('the check reads the latest release from GitHub, and a failed answer keeps the last one', async ({ context }) => {
+  const worker = await serviceWorker(context)
+  const noErrors = watchErrors(worker)
+  let answer: { status: number; json: unknown } = { status: 200, json: { tag_name: 'v99.1.0', html_url: releaseUrl('99.1.0'), body: 'Notes' } }
+  let calls = 0
+  await context.route(LATEST, (route) => {
+    calls++
+    return route.fulfill({ status: answer.status, json: answer.json })
+  })
+  // Turning the check on asks at once.
+  await saveSettings(context, { updateCheck: false })
+  await badge(worker).toBe('')
+  await saveSettings(context, { updateCheck: true })
+  await badge(worker).toBe('NEW')
+  await title(worker).toBe('Refined AzDO: version 99.1.0 is out')
+  const stored = () => worker.evaluate(() => (globalThis as any).chrome.storage.local.get('latestRelease').then((all: any) => all.latestRelease))
+  expect(await stored()).toEqual({ version: '99.1.0', url: releaseUrl('99.1.0') })
+
+  answer = { status: 403, json: { message: 'API rate limit exceeded' } }
+  const before = calls
+  await saveSettings(context, { updateCheck: false })
+  await saveSettings(context, { updateCheck: true })
+  await expect.poll(() => calls).toBeGreaterThan(before)
+  expect(await stored()).toEqual({ version: '99.1.0', url: releaseUrl('99.1.0') })
+  await badge(worker).toBe('NEW')
+  noErrors()
+})

@@ -48,6 +48,10 @@ const GROUPS = [
     title: 'Icons',
     features: [{ key: 'materialIcons', label: 'Material icons', hint: 'Files and folders show the icon of their type, also in Repos and in commits.' }],
   },
+  {
+    title: 'Extension',
+    features: [{ key: 'updateCheck', label: 'New versions', hint: 'Asks GitHub for the latest release every few hours, and marks the icon when there is a new one.' }],
+  },
 ] as const satisfies readonly FeatureGroup<string>[]
 
 export type FeatureKey = (typeof GROUPS)[number]['features'][number]['key']
