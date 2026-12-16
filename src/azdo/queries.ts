@@ -6,7 +6,7 @@ import { classifyFiles, type FileOwner } from '@/domain/ownership'
 import { buildStack, type Dependency, type PrCommits, type Stack } from '@/domain/stack'
 import * as azdo from './client'
 import { cachedPrCommits } from './commitCache'
-import { firstStep, readStep, type FileVersion } from './history'
+import { firstStep, readStep, type FileVersion, type HistoryPage, type HistoryStep } from './history'
 import { getPullRequestFromOtherOrg } from './otherOrg'
 
 export type { FileVersion }
@@ -225,25 +225,33 @@ export interface FileBlame {
   retry: () => void
 }
 
+const blameQuery = (pr: PullRequest, { path, commit }: FileVersion) => ({
+  queryKey: ['blame', pr.repoId, commit, path],
+  queryFn: ({ pageParam: step }: { pageParam: HistoryStep }) => readStep(pr, step),
+  initialPageParam: firstStep({ path, commit }),
+  getNextPageParam: (last: HistoryPage) => last.next,
+  ...FOREVER,
+})
+
+/** Reads the newest part of each file's history, so a click on a line that changed lately shows its note at once. */
+export function usePrefetchBlame(pr: PullRequest | undefined, versions: FileVersion[]) {
+  useEffect(() => {
+    if (pr) for (const version of versions) void queryClient.prefetchInfiniteQuery(blameQuery(pr, version))
+  }, [pr, versions])
+}
+
 /**
  * Who wrote the first `lineCount` lines of a file version. Reads its history in batches, newest first, and
  * stops when `isEnough` says the lines that matter are known.
  */
 export function useBlame(
   pr: PullRequest,
-  { path, commit }: FileVersion,
+  version: FileVersion,
   lineCount: number,
   isEnough: (origins: Origin[]) => boolean,
   enabled = true,
 ): FileBlame {
-  const { data, error, hasNextPage, isFetching, fetchNextPage, refetch, isFetchNextPageError } = useInfiniteQuery({
-    queryKey: ['blame', pr.repoId, commit, path],
-    queryFn: ({ pageParam: step }) => readStep(pr, step),
-    initialPageParam: firstStep({ path, commit }),
-    getNextPageParam: (last) => last.next,
-    enabled,
-    ...FOREVER,
-  })
+  const { data, error, hasNextPage, isFetching, fetchNextPage, refetch, isFetchNextPageError } = useInfiniteQuery({ ...blameQuery(pr, version), enabled })
   const pages = data?.pages
   const origins = useMemo(() => {
     const revisions = joinHistory(pages ?? [])
