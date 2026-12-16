@@ -17,7 +17,7 @@ const OBSERVED: MutationObserverInit = {
   childList: true,
   subtree: true,
   attributes: true,
-  attributeFilter: ['href', 'aria-expanded', 'datetime', 'data-azx-path', 'data-azx-files', 'data-azx-commit', 'data-azx-thread', 'data-azx-resolved', 'data-azx-push'],
+  attributeFilter: ['href', 'aria-expanded', 'datetime', 'data-azx-path', 'data-azx-files', 'data-azx-commit', 'data-azx-original-path', 'data-azx-original-commit', 'data-azx-thread', 'data-azx-resolved', 'data-azx-push'],
 }
 
 const observer = new MutationObserver(() => {
