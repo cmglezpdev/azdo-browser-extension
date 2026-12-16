@@ -74,6 +74,7 @@ test('prompts can be added, filled with values, removed and reset', async ({ con
   await prompt(page, 'New prompt').getByRole('textbox', { name: 'Name' }).fill('Explain')
   const added = prompt(page, 'Explain')
   await expect(added.getByRole('group', { name: 'Insert a value' }).getByRole('button')).toHaveText([
+    'prId',
     'prUrl',
     'title',
     'sourceBranch',

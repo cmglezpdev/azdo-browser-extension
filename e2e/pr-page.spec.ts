@@ -165,6 +165,17 @@ test('the prompt menu says why an entry has nothing to do', async ({ context, pa
   await expect(filterOf(page)).toHaveText(/^Show everything/)
 })
 
+test('anyone can copy a prompt to review the pull request', async ({ context, page }) => {
+  await signInAs(context, 'me', 'Me')
+  await page.goto(PR)
+  await page.getByRole('button', { name: 'Copy prompt' }).first().click()
+  const review = page.getByRole('menuitem', { name: 'Review this pull request' })
+  await expect(review).toHaveAttribute('aria-disabled', 'false')
+  await review.click()
+  await expect.poll(() => clipboard(page)).toContain(`Review pull request ${LIVE.prId}: `)
+  expect(await clipboard(page)).toContain(`${PR}\nBranch: workitem-5-create-beautiful-webpage into main\n\n1. Learn what was asked.`)
+})
+
 interface StackedPr {
   id: number
   title: string

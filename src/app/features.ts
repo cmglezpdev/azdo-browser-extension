@@ -29,7 +29,7 @@ const GROUPS = [
       { key: 'mergeOrder', label: 'Merge order', hint: 'Says which open pull requests to merge before this one, and how close each is to its merge.' },
       { key: 'waitingOn', label: 'Waiting on', hint: 'A section in the sidebar with the live status of the pull requests that the author links to.' },
       { key: 'workItemTime', label: 'Time on work items', hint: 'Each linked work item shows the time spent and the estimate, in place of its last update.' },
-      { key: 'promptMenu', label: 'Prompt menu', hint: 'A Copy prompt button in the header, for a failing build, the open comments and the conflicts.' },
+      { key: 'promptMenu', label: 'Prompt menu', hint: 'A Copy prompt button in the header, for a failing build, the open comments, the conflicts and reviewing the pull request.' },
       { key: 'commentPrompts', label: 'Prompt for one comment', hint: 'A copy button on each open comment.' },
     ],
   },
