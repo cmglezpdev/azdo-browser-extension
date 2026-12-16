@@ -12,6 +12,13 @@ export class AzdoError extends Error {
   }
 }
 
+/** Azure DevOps turned down a personal access token, because it expired or was revoked. */
+export class TokenRejected extends AzdoError {
+  constructor() {
+    super(401, 'Azure DevOps turned down the token')
+  }
+}
+
 type Lane = <T>(work: () => Promise<T>) => Promise<T>
 
 function lane(maxParallel: number): Lane {
@@ -33,28 +40,40 @@ const main = lane(6)
 /** For reads that grow with the number of open PRs. What the user waits for must not queue behind them. */
 const background = lane(6)
 
-async function request<T>(url: string, init: { method?: string; body?: unknown; accept?: string; lane?: Lane } = {}): Promise<T> {
+interface RequestInit {
+  method?: string
+  body?: unknown
+  accept?: string
+  lane?: Lane
+  /** A personal access token, sent in place of the sign-in cookies. */
+  token?: string
+}
+
+async function request<T>(url: string, init: RequestInit = {}): Promise<T> {
+  const { token } = init
+  const failure = (status: number, message: string) => (status === 401 && token ? new TokenRejected() : new AzdoError(status, message))
   return (init.lane ?? main)(async () => {
     const response = await fetch(url, {
       method: init.method ?? 'GET',
       // The service worker reads other organizations, where `same-origin` would send no cookies.
-      credentials: 'include',
+      credentials: token ? 'omit' : 'include',
       headers: {
         accept: init.accept ?? 'application/json',
         'content-type': 'application/json',
         // Without this, an expired session answers with a sign-in page instead of 401.
         'x-tfs-fedauthredirect': 'Suppress',
+        ...(token && { authorization: `Basic ${btoa(`:${token}`)}` }),
       },
       body: init.body === undefined ? undefined : JSON.stringify(init.body),
     })
     const text = await response.text()
-    if (!response.ok) throw new AzdoError(response.status, errorMessage(text) ?? `Azure DevOps answered ${response.status}`)
+    if (!response.ok) throw failure(response.status, errorMessage(text) ?? `Azure DevOps answered ${response.status}`)
     if (init.accept === 'text/plain') return text as T
     if (response.status === 204) return null as T
     try {
       return JSON.parse(text) as T
     } catch {
-      throw new AzdoError(401, 'Azure DevOps asked for a sign-in')
+      throw failure(401, 'Azure DevOps asked for a sign-in')
     }
   })
 }
@@ -84,10 +103,11 @@ interface RawIdentity {
 
 const toPerson = (raw: RawIdentity): Person => ({ id: raw.id, name: raw.displayName, avatarUrl: raw._links?.avatar?.href ?? null })
 
-/** Null when nobody is signed in. */
-export async function getMe(orgUrl: string): Promise<{ id: string; name: string } | null> {
+/** Null when nobody is signed in. With `token`, the account that the token belongs to. */
+export async function getMe(orgUrl: string, token?: string): Promise<{ id: string; name: string } | null> {
   const data = await request<{ authenticatedUser: { id: string; providerDisplayName: string; descriptor: string } }>(
     `${orgUrl}/_apis/connectionData`,
+    { token },
   )
   const user = data.authenticatedUser
   return user.descriptor.startsWith('System:PublicAccess') ? null : { id: user.id, name: user.providerDisplayName }
@@ -135,8 +155,8 @@ const toPullRequest = (repoRef: RepoRef, raw: RawPullRequest): PullRequest => ({
   targetCommit: raw.lastMergeTargetCommit?.commitId ?? '',
 })
 
-export const getPullRequest = async (repoRef: RepoRef, prId: number) =>
-  toPullRequest(repoRef, await request<RawPullRequest>(`${repoApi(repoRef)}/pullRequests/${prId}?${API}`))
+export const getPullRequest = async (repoRef: RepoRef, prId: number, token?: string) =>
+  toPullRequest(repoRef, await request<RawPullRequest>(`${repoApi(repoRef)}/pullRequests/${prId}?${API}`, { token }))
 
 export async function getActivePullRequests(repoRef: RepoRef): Promise<PullRequest[]> {
   const url = `${repoApi(repoRef)}/pullrequests?${query({ 'searchCriteria.status': 'active', $top: 200 })}`
