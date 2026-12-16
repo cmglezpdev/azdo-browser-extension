@@ -40,6 +40,7 @@ const GROUPS = [
       { key: 'hideTestsButton', label: 'Hide tests', hint: 'A button that hides the tests from the tree.' },
       { key: 'otherPrChanges', label: 'Changes from other pull requests', hint: 'Marks the files and lines that came from another open pull request.' },
       { key: 'onlyMyChangesButton', label: 'Only my changes', hint: 'A button that hides the files that came from other pull requests.' },
+      { key: 'colorNewFiles', label: 'New files in blue', hint: 'The tree shows the name of a new file in blue, in place of the + tag that takes room from it.' },
       { key: 'blame', label: 'Blame on click', hint: 'Click a line to see who last changed it, when, and in which pull request.' },
     ],
   },

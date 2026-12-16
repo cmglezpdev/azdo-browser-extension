@@ -12,11 +12,13 @@ import { HideToggle, ModeSwitch, type TreeMode } from './Toolbar'
 import './pr-files.css'
 
 const MODE_KEY = 'azx-tree-mode'
+/** On the document while new files show in blue. The page owns the rows, so CSS does the rest. */
+const COLOR_NEW_FILES = 'data-azx-color-new-files'
 const readMode = (): TreeMode => (sessionStorage.getItem(MODE_KEY) === 'repository' ? 'repository' : 'changes')
 
 export function PrFiles({ route, settings }: { route: PrRoute; settings: Settings }) {
   const { repoRef, prId, filePath } = route
-  const { repositoryTree, hideTestsButton, otherPrChanges, onlyMyChangesButton, materialIcons } = settings
+  const { repositoryTree, hideTestsButton, otherPrChanges, onlyMyChangesButton, materialIcons, colorNewFiles } = settings
   // With its button off, nothing on the page could bring the hidden files back.
   const hideTests = hideTestsButton && settings.hideTests
   const hideOtherPrFiles = onlyMyChangesButton && settings.hideOtherPrFiles
@@ -45,6 +47,12 @@ export function PrFiles({ route, settings }: { route: PrRoute; settings: Setting
   )
   const tagOf = useCallback((path: string) => (otherPrChanges ? fileTag(ownership, path) : null), [otherPrChanges, ownership])
   useTreeRules(nativeFiles, { isHidden, tagOf })
+
+  useEffect(() => {
+    if (!colorNewFiles) return
+    document.documentElement.setAttribute(COLOR_NEW_FILES, '')
+    return () => document.documentElement.removeAttribute(COLOR_NEW_FILES)
+  }, [colorNewFiles])
 
   const closeViewer = useCallback(() => setOpened(null), [])
   useEffect(closeViewer, [filePath, closeViewer])

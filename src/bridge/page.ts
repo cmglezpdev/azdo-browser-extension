@@ -9,7 +9,11 @@ interface FileRow {
   isFolder?: boolean
   isSubmodule?: boolean
   thread?: unknown
+  /** Flags of Azure DevOps' VersionControlChangeType. */
+  changeType?: number
 }
+
+const ADD = 1
 
 /** A tree has it as `data`, a table as `item`. The next element out holds all the rows, so what is above it is not about this one. */
 function findFileRow(row: Element): FileRow | null {
@@ -28,6 +32,7 @@ function describeFileRow(row: Element) {
   setAttribute(row, ATTR.isFolder, file ? String(Boolean(file.isFolder)) : undefined)
   setAttribute(row, ATTR.isSubmodule, file?.isSubmodule ? 'true' : undefined)
   setAttribute(row, ATTR.isComment, file ? String(Boolean(file.thread)) : undefined)
+  setAttribute(row, ATTR.isAdded, file && !file.thread && (file.changeType ?? 0) & ADD ? 'true' : undefined)
 }
 
 interface Changes {
