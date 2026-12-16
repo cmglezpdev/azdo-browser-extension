@@ -1,8 +1,10 @@
 import { useAnchors, useDomValue } from '@/app/dom'
 import type { Settings } from '@/app/settings'
-import { useMe, useStack } from '@/azdo/queries'
+import { ACTIVE_LIMIT } from '@/azdo/client'
+import { useActivePullRequests, useMe, useStack } from '@/azdo/queries'
 import type { RepoRef } from '@/domain/model'
 import { OpenThreads } from './OpenThreads'
+import { PrStatus } from './PrStatus'
 import { StackPills } from './StackPills'
 import './pr-list.css'
 
@@ -14,6 +16,7 @@ export function PrList({ repoRef, settings }: { repoRef: RepoRef; settings: Sett
     <>
       {settings.commentAuthors && <Comments repoRef={repoRef} bots={settings.reviewBots} preview={settings.commentPreview} />}
       {settings.stackPills && <Stacks repoRef={repoRef} />}
+      {settings.prStatus && <Statuses repoRef={repoRef} />}
     </>
   )
 }
@@ -43,4 +46,12 @@ function Stacks({ repoRef }: { repoRef: RepoRef }) {
   const repoStack = useStack(repoRef)
   if (!repoStack) return null
   return titles.map((title, index) => <StackPills key={index} title={title} repoRef={repoRef} repoStack={repoStack} />)
+}
+
+function Statuses({ repoRef }: { repoRef: RepoRef }) {
+  const titles = useAnchors(TITLE)
+  const { data: active } = useActivePullRequests(repoRef)
+  if (!active) return null
+  const prs = new Map(active.map((pr) => [pr.id, pr]))
+  return titles.map((title, index) => <PrStatus key={index} title={title} repoRef={repoRef} prs={prs} complete={active.length < ACTIVE_LIMIT} />)
 }

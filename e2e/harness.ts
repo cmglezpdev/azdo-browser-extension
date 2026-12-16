@@ -180,6 +180,8 @@ export interface ListedPr {
   threads?: unknown[]
   /** The signed-in user's vote. Azure DevOps sorts "Assigned to me" into tabs by it. */
   vote?: number
+  /** Only the API says it, so the page shows nothing of its own for it. */
+  autoComplete?: boolean
 }
 
 /** The id that the page itself uses for an anonymous visitor. */
@@ -196,7 +198,7 @@ const listedRepo = {
 }
 
 /** `forPage` gives the numbers and dates that the page asks for. The public API has names and ISO dates. */
-function rawListedPr({ id, author = LIST_USER, tags, conflicts = false, vote }: ListedPr, forPage: boolean) {
+function rawListedPr({ id, author = LIST_USER, tags, conflicts = false, vote, autoComplete = false }: ListedPr, forPage: boolean) {
   const created = Date.parse('2026-01-01T10:00:00Z')
   return {
     pullRequestId: id,
@@ -213,6 +215,7 @@ function rawListedPr({ id, author = LIST_USER, tags, conflicts = false, vote }: 
     labels: tags?.map((name) => ({ id: name, name, active: true })),
     isDraft: false,
     supportsIterations: true,
+    autoCompleteSetBy: autoComplete && !forPage ? { id: LIST_USER, displayName: 'Me' } : undefined,
   }
 }
 

@@ -60,6 +60,15 @@ export function useDomValue<T extends string | number | boolean | null>(read: ()
 const PLACES = {
   before: (anchor: Element, host: Element) => anchor.previousElementSibling === host || void anchor.before(host),
   after: (anchor: Element, host: Element) => anchor.nextElementSibling === host || void anchor.after(host),
+  /** After `anchor` and after the slots of other features that follow it, so two features never take turns at one place. */
+  afterOurs: (anchor: Element, host: Element) => {
+    let last = anchor
+    for (let next = anchor.nextElementSibling; next?.classList.contains('azx'); next = next.nextElementSibling) {
+      if (next === host) return true
+      last = next
+    }
+    last.after(host)
+  },
   prepend: (anchor: Element, host: Element) => anchor.firstElementChild === host || void anchor.prepend(host),
   append: (anchor: Element, host: Element) => host.parentElement === anchor || void anchor.append(host),
 }

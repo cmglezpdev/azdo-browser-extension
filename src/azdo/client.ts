@@ -1,4 +1,5 @@
-import type { Change, Comment, Commit, Conflict, FileMap, Person, PullRequest, RepoRef, RequiredChecks, Thread, ThreadStatus } from '@/domain/model'
+import type { Change, Comment, Commit, Conflict, FileMap, Person, PullRequest, RepoRef, Thread, ThreadStatus } from '@/domain/model'
+import type { Check, CheckKind, CheckState, Run, StageState } from '@/domain/prStatus'
 import type { PrCommits } from '@/domain/stack'
 import type { Revision } from '@/domain/blame'
 import type { WorkTime } from '@/domain/workTime'
@@ -105,6 +106,7 @@ interface RawPullRequest {
   /** Left out when there are none. */
   labels?: { name: string; active: boolean }[]
   createdBy: RawIdentity
+  autoCompleteSetBy?: RawIdentity
   sourceRefName: string
   targetRefName: string
   lastMergeSourceCommit?: { commitId: string }
@@ -123,6 +125,7 @@ const toPullRequest = (repoRef: RepoRef, raw: RawPullRequest): PullRequest => ({
   tags: (raw.labels ?? []).filter((label) => label.active).map((label) => label.name),
   isDraft: raw.isDraft ?? false,
   hasConflicts: raw.mergeStatus === 'conflicts',
+  autoComplete: raw.autoCompleteSetBy !== undefined,
   votes: {
     approved: (raw.reviewers ?? []).filter(({ vote }) => vote > 0).length,
     waiting: (raw.reviewers ?? []).filter(({ vote }) => vote === -5).length,
@@ -138,8 +141,11 @@ const toPullRequest = (repoRef: RepoRef, raw: RawPullRequest): PullRequest => ({
 export const getPullRequest = async (repoRef: RepoRef, prId: number) =>
   toPullRequest(repoRef, await request<RawPullRequest>(`${repoApi(repoRef)}/pullRequests/${prId}?${API}`))
 
+/** Where the list of active PRs stops. */
+export const ACTIVE_LIMIT = 200
+
 export async function getActivePullRequests(repoRef: RepoRef): Promise<PullRequest[]> {
-  const url = `${repoApi(repoRef)}/pullrequests?${query({ 'searchCriteria.status': 'active', $top: 200 })}`
+  const url = `${repoApi(repoRef)}/pullrequests?${query({ 'searchCriteria.status': 'active', $top: ACTIVE_LIMIT })}`
   const { value } = await request<{ value: RawPullRequest[] }>(url)
   return value.map((raw) => toPullRequest(repoRef, raw))
 }
@@ -348,18 +354,107 @@ export interface CheckFailure {
   details: string[]
 }
 
-interface PolicyEvaluation {
-  status: string
-  configuration: { isEnabled: boolean; isBlocking?: boolean; type: { displayName: string }; settings?: { displayName?: string } }
-  context?: { buildId?: number; buildDefinitionName?: string }
+interface RawPolicyEvaluation {
+  status: 'queued' | 'running' | 'approved' | 'rejected' | 'notApplicable' | 'broken'
+  configuration: {
+    isEnabled: boolean
+    isBlocking?: boolean
+    type: { id: string; displayName: string }
+    settings?: { displayName?: string; minimumApproverCount?: number; defaultDisplayName?: string; statusName?: string }
+  }
+  /** `buildId` is 0 while no build was queued. */
+  context?: { buildId?: number; buildDefinitionName?: string | null; isExpired?: boolean }
+}
+
+const POLICY_KINDS: Record<string, CheckKind> = {
+  '40e92b44-2fe1-4dd6-b3d8-74a9c21d0c6e': 'workItems',
+  'fa4e907d-c16b-4a4c-9dfa-4906e5d171dd': 'reviewers',
+  'fd2167ab-b0be-447a-8ec8-39368250530e': 'reviewers',
+  'c6a1889d-b943-4856-b76f-9e46bb6b0df2': 'comments',
+  '0609b952-1397-4640-95ec-e00a01b2c241': 'build',
+  'cbdc66da-9728-4af8-aada-9a5a32e4a226': 'status',
+}
+
+const MINIMUM_REVIEWERS = 'fa4e907d-c16b-4a4c-9dfa-4906e5d171dd'
+
+/** Worded as the PR page words them. */
+function checkName(kind: CheckKind, { configuration: { type, settings }, context }: RawPolicyEvaluation): string {
+  if (kind === 'workItems') return 'Work items must be linked'
+  if (kind === 'comments') return 'Comments must be resolved'
+  if (type.id === MINIMUM_REVIEWERS) {
+    const count = settings?.minimumApproverCount ?? 1
+    return `At least ${count} ${count === 1 ? 'reviewer' : 'reviewers'} must approve`
+  }
+  if (kind === 'build') return settings?.displayName || context?.buildDefinitionName || type.displayName
+  if (kind === 'status') return settings?.defaultDisplayName || settings?.statusName || type.displayName
+  return type.displayName
+}
+
+/** Null for a policy that does not apply to the PR. */
+function checkState(kind: CheckKind, { status, context }: RawPolicyEvaluation): CheckState | null {
+  if (status === 'notApplicable') return null
+  if (status === 'rejected' || status === 'broken') return 'failed'
+  if (kind === 'build' && context?.isExpired) return 'expired'
+  if (status === 'approved') return 'passed'
+  // Other policies queue and run while they wait for people.
+  if (kind !== 'build') return 'pending'
+  if (status === 'running') return 'running'
+  return context?.buildId ? 'queued' : 'pending'
+}
+
+export function toCheck(raw: RawPolicyEvaluation): Check | null {
+  const kind = POLICY_KINDS[raw.configuration.type.id] ?? 'other'
+  const state = checkState(kind, raw)
+  if (!raw.configuration.isEnabled || state === null) return null
+  return { kind, name: checkName(kind, raw), required: raw.configuration.isBlocking ?? false, state, buildId: raw.context?.buildId || null }
 }
 
 interface TimelineRecord {
+  id: string
+  parentId: string | null
   name: string
   type: string
-  result?: string
+  order?: number
+  state: 'pending' | 'inProgress' | 'completed'
+  result?: string | null
   log?: { id: number } | null
   issues?: { type: string; message: string }[] | null
+}
+
+const STAGE_RESULTS: Record<string, StageState> = {
+  succeeded: 'passed',
+  succeededWithIssues: 'passed',
+  failed: 'failed',
+  canceled: 'canceled',
+  abandoned: 'canceled',
+  skipped: 'skipped',
+}
+
+function stageState(record: TimelineRecord, records: TimelineRecord[]): StageState {
+  if (record.state === 'pending') return 'pending'
+  if (record.state === 'completed') return STAGE_RESULTS[record.result ?? ''] ?? 'passed'
+  const below = (id: string): TimelineRecord[] => records.filter((child) => child.parentId === id).flatMap((child) => [child, ...below(child.id)])
+  const inside = below(record.id)
+  const jobs = inside.filter((child) => child.type === 'Job')
+  const approval = inside.some((child) => child.type === 'Checkpoint' && child.state !== 'completed')
+  return approval || (jobs.length > 0 && jobs.every((job) => job.state === 'pending')) ? 'waiting' : 'running'
+}
+
+/** Steps that every job runs, which say nothing about where this build is. */
+const JOB_PLUMBING = /^(Initialize job|Finalize Job|Post-job: .*|Report build status)$/
+
+/**
+ * The level of the timeline that has more than one step: stages, else jobs, else the tasks of the one job.
+ * A pipeline written without stages still has one stage, named `__default`.
+ */
+export function toRun(timeline: { records: TimelineRecord[] } | null): Run {
+  const records = timeline?.records ?? []
+  const of = (type: string) => records.filter((record) => record.type === type)
+  const [stages, jobs] = [of('Stage'), of('Job')]
+  const steps = stages.length > 1 ? stages : jobs.length > 1 ? jobs : of('Task').filter((task) => !JOB_PLUMBING.test(task.name))
+  return {
+    stages: steps.toSorted((a, b) => (a.order ?? 0) - (b.order ?? 0)).map((step) => ({ name: step.name, state: stageState(step, records) })),
+  }
 }
 
 const LOG_TAIL_LINES = 40
@@ -367,31 +462,34 @@ const LOG_TAIL_LINES = 40
 /** Colors, and the time that Azure DevOps puts before each log line. */
 const LOG_NOISE = /\u001b\[[0-9;]*m|^\d{4}-\d\d-\d\dT[\d:.]+Z ?/g
 
-async function getPolicyEvaluations(pr: PullRequest): Promise<PolicyEvaluation[]> {
+async function getChecksOn(pr: PullRequest, lane: Lane): Promise<Check[]> {
   const artifact = `vstfs:///CodeReview/CodeReviewId/${pr.projectId}/${pr.id}`
   const url = `${projectApi(pr.repoRef)}/policy/evaluations?artifactId=${encodeURIComponent(artifact)}&api-version=7.1-preview.1`
-  return (await request<{ value: PolicyEvaluation[] }>(url)).value
+  const { value } = await request<{ value: RawPolicyEvaluation[] }>(url, { lane })
+  return value.flatMap((raw) => toCheck(raw) ?? [])
 }
 
-export async function getRequiredChecks(pr: PullRequest): Promise<RequiredChecks> {
-  const required = (await getPolicyEvaluations(pr)).filter(({ configuration }) => configuration.isEnabled && configuration.isBlocking)
-  const count = (...statuses: string[]) => required.filter(({ status }) => statuses.includes(status)).length
-  return { passed: count('approved'), failed: count('rejected', 'broken'), running: count('queued', 'running') }
-}
+/** The branch policies of a PR. Read for each row of a list, so it waits behind what the user asked for. */
+export const getChecks = (pr: PullRequest) => getChecksOn(pr, background)
+
+const buildApi = (repoRef: RepoRef, buildId: number) => `${projectApi(repoRef)}/build/builds/${buildId}`
+
+export const buildUrl = (repoRef: RepoRef, buildId: number) => `${repoRef.orgUrl}/${encodeURIComponent(repoRef.project)}/_build/results?buildId=${buildId}`
+
+export const getRun = async (repoRef: RepoRef, buildId: number): Promise<Run> =>
+  toRun(await request<{ records: TimelineRecord[] } | null>(`${buildApi(repoRef, buildId)}/timeline?${API}`, { lane: background }))
 
 export async function getFailedChecks(pr: PullRequest): Promise<CheckFailure[]> {
-  const value = await getPolicyEvaluations(pr)
-  const failed = value.filter((policy) => policy.status === 'rejected' && policy.context?.buildId)
-  return Promise.all(failed.map((policy) => getBuildFailure(pr.repoRef, policy)))
+  const failed = (await getChecksOn(pr, main)).filter((check) => check.state === 'failed' && check.buildId !== null)
+  return Promise.all(failed.map((check) => getBuildFailure(pr.repoRef, check.name, check.buildId!)))
 }
 
-async function getBuildFailure(repoRef: RepoRef, policy: PolicyEvaluation): Promise<CheckFailure> {
-  const buildId = policy.context!.buildId!
-  const build = `${projectApi(repoRef)}/build/builds/${buildId}`
+async function getBuildFailure(repoRef: RepoRef, name: string, buildId: number): Promise<CheckFailure> {
+  const build = buildApi(repoRef, buildId)
   const timeline = await request<{ records: TimelineRecord[] } | null>(`${build}/timeline?${API}`)
   return {
-    name: policy.configuration.settings?.displayName || policy.context?.buildDefinitionName || policy.configuration.type.displayName,
-    url: `${repoRef.orgUrl}/${encodeURIComponent(repoRef.project)}/_build/results?buildId=${buildId}`,
+    name,
+    url: buildUrl(repoRef, buildId),
     details: timeline ? await getFailedSteps(build, timeline.records) : await getValidationErrors(build),
   }
 }

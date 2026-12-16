@@ -17,6 +17,7 @@ Every feature is on at first. You can turn each one off in the [settings](#setti
 | **Filters** | Four more fields in the filter bar of **Mine** and **Active**: tags, open comments from other people, conflicts and last update. On **Active** a filter looks at every open pull request, not only the first page. It stays on when you open a pull request and come back. |
 | **Tabs for your own pull requests** | On **Mine**, your section gets tabs for the ones with open comments from other people and the ones with conflicts, with their counts. |
 | **Stacked pull requests** | `after !123` means the pull request builds on !123. Hover it to see how many commits the branch is behind. |
+| **Status** | A pill after the title says what the pull request waits on: a work item, an approval, open comments, or its build, with the stage the build is in. It says when auto-complete is set. Hover it for every step in order, and the stages of a running build. |
 
 ### Pull request page
 

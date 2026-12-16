@@ -1,0 +1,65 @@
+import { expect, test } from 'vitest'
+import type { PullRequest } from './model'
+import { requiredCounts, summarize, type Check, type CheckKind, type CheckState, type Run, type Summary } from './prStatus'
+
+const NAMES: Record<CheckKind, string> = {
+  workItems: 'Work items must be linked',
+  reviewers: 'At least 2 reviewers must approve',
+  comments: 'Comments must be resolved',
+  build: 'CI',
+  status: 'SonarCloud',
+  other: 'Require a merge strategy',
+}
+
+const check = (kind: CheckKind, state: CheckState, over: Partial<Check> = {}): Check => ({
+  kind,
+  name: NAMES[kind],
+  required: true,
+  state,
+  buildId: kind === 'build' && state !== 'pending' ? 7 : null,
+  ...over,
+})
+
+const pr = (autoComplete = false) => ({ autoComplete }) as PullRequest
+const run = (...stages: [string, Run['stages'][number]['state']][]): Run => ({ stages: stages.map(([name, state]) => ({ name, state })) })
+
+const CASES: [string, Check[], Run | undefined, Summary][] = [
+  ['every step passed', [check('reviewers', 'passed'), check('build', 'passed')], undefined, { tone: 'good', text: 'Ready to merge' }],
+  ['no policies', [], undefined, { tone: 'good', text: 'Ready to merge' }],
+  ['one failed check says what failed', [check('comments', 'failed'), check('workItems', 'pending')], undefined, { tone: 'bad', text: 'Open comments' }],
+  ['a failed build says it failed', [check('build', 'failed')], undefined, { tone: 'bad', text: 'Build failed' }],
+  ['two failed checks are counted', [check('build', 'failed'), check('comments', 'failed')], undefined, { tone: 'bad', text: '2 checks failed' }],
+  ['a failure wins over an expired build', [check('build', 'expired'), check('comments', 'failed')], undefined, { tone: 'bad', text: 'Open comments' }],
+  ['an expired build wins over waiting steps', [check('workItems', 'pending'), check('build', 'expired')], undefined, { tone: 'bad', text: 'Build expired' }],
+  ['work items come before reviewers', [check('reviewers', 'pending'), check('workItems', 'pending')], undefined, { tone: 'pending', text: 'Needs a work item' }],
+  ['reviewers come before comments', [check('comments', 'pending'), check('reviewers', 'pending')], undefined, { tone: 'pending', text: 'Needs approval' }],
+  ['comments come before the build', [check('build', 'running'), check('comments', 'pending')], undefined, { tone: 'pending', text: 'Open comments' }],
+  ['an optional check is not waited on', [check('build', 'failed', { required: false }), check('reviewers', 'passed')], undefined, { tone: 'good', text: 'Ready to merge' }],
+  ['a build with no build yet', [check('build', 'pending')], undefined, { tone: 'pending', text: 'Needs a build' }],
+  ['a queued build', [check('build', 'queued')], run(), { tone: 'running', text: 'Build queued' }],
+  ['a queued build before its stages are read', [check('build', 'queued')], undefined, { tone: 'running', text: 'Build queued' }],
+  ['a build names its running stage', [check('build', 'running')], run(['Build', 'passed'], ['Test', 'running'], ['Deploy', 'pending']), { tone: 'running', text: 'CI · Test' }],
+  ['a build that waits for an agent', [check('build', 'running')], run(['Build', 'waiting'], ['Test', 'pending']), { tone: 'running', text: 'Waiting for an agent' }],
+  ['a build between stages', [check('build', 'running')], run(['Build', 'passed'], ['Test', 'pending']), { tone: 'running', text: 'Waiting for an agent' }],
+  ['a status check', [check('status', 'pending')], undefined, { tone: 'pending', text: 'Waiting for SonarCloud' }],
+]
+
+test.each(CASES)('%s', (_, checks, stages, expected) => {
+  expect(summarize(pr(), checks, new Map(stages ? [[7, stages]] : []))).toEqual(expected)
+})
+
+test('a PR set to auto-complete says so once nothing is left', () => {
+  expect(summarize(pr(true), [check('build', 'passed')], new Map())).toEqual({ tone: 'good', text: 'Auto-completing' })
+  expect(summarize(pr(true), [check('reviewers', 'pending')], new Map())).toEqual({ tone: 'pending', text: 'Needs approval' })
+})
+
+test('the required counts treat every step that is not done as running', () => {
+  const checks = [
+    check('reviewers', 'passed'),
+    check('comments', 'failed'),
+    check('workItems', 'pending'),
+    check('build', 'expired'),
+    check('status', 'failed', { required: false }),
+  ]
+  expect(requiredCounts(checks)).toEqual({ passed: 1, failed: 1, running: 2 })
+})

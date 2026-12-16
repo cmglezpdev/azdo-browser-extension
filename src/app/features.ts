@@ -18,6 +18,11 @@ const GROUPS = [
       { key: 'prFilters', label: 'Filters', hint: 'More fields in the filter bar, for tags, open comments, conflicts and last update.' },
       { key: 'sectionTabs', label: 'Tabs for your own pull requests', hint: 'One for open comments and one for conflicts, with their counts.' },
       { key: 'stackPills', label: 'Stacked pull requests', hint: 'Shows "after !123" on a pull request that builds on !123.' },
+      {
+        key: 'prStatus',
+        label: 'Status',
+        hint: 'A pill after the title with the step that each pull request waits on, such as the stage of its build. Hover it for every step.',
+      },
     ],
   },
   {
