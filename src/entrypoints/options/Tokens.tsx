@@ -115,8 +115,9 @@ export function Tokens() {
             <a href={`${org.url}/_usersSettings/tokens`} target="_blank" rel="noreferrer">
               Create a token in {org.name}
             </a>{' '}
-            with Name <code>Refined AzDO</code>, Organization <code>{org.name}</code>, the longest Expiration that it allows, and Scopes{' '}
-            <em>Custom defined</em> with only <em>Code (Read)</em>.
+            with Name <code>Refined AzDO</code>, Organization <code>{org.name}</code>, a short Expiration such as 90 days, and Scopes{' '}
+            <em>Custom defined</em> with only <em>Code (Read)</em>. Refined AzDO uses it only to read the status of pull requests in this
+            organization when you are on a page of another one.
           </p>
         )}
         <div className="field">
