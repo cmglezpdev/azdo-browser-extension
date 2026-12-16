@@ -1,7 +1,9 @@
 import { Fragment, useId, useState, type ReactNode } from 'react'
 import { FEATURE_GROUPS } from '@/app/features'
 import { DEFAULT_SETTINGS, type Settings } from '@/app/settings'
+import { installedVersion } from '@/app/updates'
 import { Prompts } from './Prompts'
+import { UpdateBanner } from './UpdateBanner'
 import { useDraft, type SaveStatus } from './useDraft'
 
 const AUTO_CLOSE: { value: Settings['autoCloseBotSummaries']; label: string; hint: string }[] = [
@@ -16,9 +18,14 @@ export function Options() {
   return (
     <main>
       <header>
-        <h1>Refined AzDO</h1>
+        <div className="title">
+          <h1>Refined AzDO</h1>
+          <span className="hint">Version {installedVersion()}</span>
+        </div>
         <Status status={status} />
       </header>
+
+      <UpdateBanner enabled={settings.updateCheck} />
 
       {FEATURE_GROUPS.map(({ title, features }) => (
         <Section key={title} title={title}>
