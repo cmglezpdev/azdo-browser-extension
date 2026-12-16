@@ -11,6 +11,8 @@ export const ATTR = {
   isSubmodule: 'data-azx-submodule',
   /** On a tree row that shows a comment. Its path is the file above it. */
   isComment: 'data-azx-comment',
+  /** On a row of a file tree: the change adds the file. */
+  isAdded: 'data-azx-added',
   /** On the changed-files tree: a JSON list of the files in it, with those it has not drawn yet. */
   files: 'data-azx-files',
   /**
