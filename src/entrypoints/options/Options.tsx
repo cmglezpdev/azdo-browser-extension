@@ -1,6 +1,7 @@
 import { Fragment, useId, useState, type ReactNode } from 'react'
 import { FEATURE_GROUPS } from '@/app/features'
 import { DEFAULT_SETTINGS, type Settings } from '@/app/settings'
+import { STATUSES } from '@/domain/prStatus'
 import { Prompts } from './Prompts'
 import { useDraft, type SaveStatus } from './useDraft'
 
@@ -34,6 +35,28 @@ export function Options() {
                       <span className="hint">{hint}</span>
                     </span>
                   </label>
+                  {key === 'prStatus' && settings.prStatus && (
+                    <fieldset className="nested">
+                      <legend>Statuses to show</legend>
+                      <p className="hint">A row whose status is off shows no pill.</p>
+                      {STATUSES.map((status) => (
+                        <label key={status.key} className="choice">
+                          <input
+                            type="checkbox"
+                            checked={!settings.hiddenStatuses.includes(status.key)}
+                            onChange={(event) =>
+                              change({
+                                hiddenStatuses: event.target.checked
+                                  ? settings.hiddenStatuses.filter((key) => key !== status.key)
+                                  : [...settings.hiddenStatuses, status.key],
+                              })
+                            }
+                          />
+                          <span>{status.label}</span>
+                        </label>
+                      ))}
+                    </fieldset>
+                  )}
                   {key === 'hideTestsButton' && settings.hideTestsButton && (
                     <div className="nested">
                       <ListField

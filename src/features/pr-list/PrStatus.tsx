@@ -3,7 +3,7 @@ import { Slot } from '@/app/dom'
 import { buildUrl } from '@/azdo/client'
 import { useChecks, usePullRequest, useRuns } from '@/azdo/queries'
 import type { PullRequest, RepoRef } from '@/domain/model'
-import { byKind, CHECK_TONE, isBuilding, STAGE_TONE, summarize, type CheckState, type StageState, type Tone } from '@/domain/prStatus'
+import { byKind, CHECK_TONE, isBuilding, STAGE_TONE, summarize, type CheckState, type StageState, type StatusKey, type Tone } from '@/domain/prStatus'
 import { HoverCard } from './HoverCard'
 import { useRowPrId } from './row'
 
@@ -14,14 +14,16 @@ interface RowProps {
   prs: ReadonlyMap<number, PullRequest>
   /** False when the active list was cut, so a row missing from it can still be active. */
   complete: boolean
+  /** The statuses that the user chose not to see. */
+  hidden: readonly StatusKey[]
 }
 
-export function PrStatus({ title, repoRef, prs, complete }: RowProps) {
+export function PrStatus({ title, repoRef, prs, complete, hidden }: RowProps) {
   const prId = useRowPrId(title)
   const listed = prId === null ? undefined : prs.get(prId)
   const { data: fetched } = usePullRequest(repoRef, prId ?? 0, prId !== null && !listed && !complete)
   const pr = listed ?? fetched
-  return pr?.status === 'active' ? <RowStatus key={pr.id} title={title} pr={pr} /> : null
+  return pr?.status === 'active' ? <RowStatus key={pr.id} title={title} pr={pr} hidden={hidden} /> : null
 }
 
 const CHECK_WORDS: Record<CheckState, string> = {
@@ -45,7 +47,7 @@ const STAGE_WORDS: Record<StageState, string> = {
 
 const PILL = 'azx-status-pill bolt-pill flex-row flex-center flex-noshrink standard compact'
 
-function RowStatus({ title, pr }: { title: HTMLElement; pr: PullRequest }) {
+function RowStatus({ title, pr, hidden }: { title: HTMLElement; pr: PullRequest; hidden: readonly StatusKey[] }) {
   const { data: checks } = useChecks(pr)
   const building = checks?.filter(isBuilding) ?? []
   const runs = useRuns(pr.repoRef, building.map((check) => check.buildId!))
@@ -53,6 +55,7 @@ function RowStatus({ title, pr }: { title: HTMLElement; pr: PullRequest }) {
   const [expanded, setExpanded] = useState(false)
   if (!checks) return null
   const summary = summarize(pr, checks, runs)
+  if (hidden.includes(summary.key)) return null
   return (
     <>
       <Slot anchor={title} place="afterOurs" className="azx-pr-status">

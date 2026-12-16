@@ -1,5 +1,5 @@
 import type { Page } from '@playwright/test'
-import { expect, LIVE, mockJson, mockPrList, test, type Captured } from './harness'
+import { expect, LIVE, mockJson, mockPrList, saveSettings, test, type Captured } from './harness'
 
 const LIST = `${LIVE.repo}/pullrequests?_a=active`
 
@@ -74,4 +74,20 @@ test('each row says which step it waits on, and the card lists every step and st
 
   await page.mouse.move(400, 20)
   await expect(card).toBeHidden()
+})
+
+test('a status that the user hid shows no pill', async ({ context, page }) => {
+  await saveSettings(context, { hiddenStatuses: ['openComments'] })
+  await mockPrList(context, { active: [{ id: 41 }, { id: 42 }] })
+  const evaluations = await mockJson(context, /\/policy\/evaluations\?/, ({ url }: Captured) => {
+    const artifact = decodeURIComponent(new URL(url).searchParams.get('artifactId')!)
+    return { value: EVALUATIONS[Number(/(\d+)$/.exec(artifact)![1])] ?? [] }
+  })
+  await mockJson(context, /\/build\/builds\/501\/timeline/, TIMELINE)
+  await page.goto(LIST)
+
+  await expect(status(page, 41)).toHaveText('CI · Test')
+  await expect.poll(() => evaluations.some(({ url }) => decodeURIComponent(url).endsWith('/42&api-version=7.1-preview.1'))).toBe(true)
+  await page.waitForTimeout(500)
+  await expect(status(page, 42)).toHaveCount(0)
 })

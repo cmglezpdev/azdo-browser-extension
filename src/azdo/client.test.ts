@@ -78,7 +78,7 @@ test('the evaluations of a PR read as the step it waits on', () => {
     evaluation('workItems', 'approved'),
   ].flatMap((raw) => toCheck(raw) ?? [])
   const timeline = toRun({ records: [record('s1', null, 'Stage', 'Build', 'inProgress', { order: 1 }), record('j1', 's1', 'Job', 'Compile', 'inProgress'), record('s2', null, 'Stage', 'Deploy', 'pending', { order: 2 })] })
-  expect(summarize({ autoComplete: false } as PullRequest, checks, new Map([[9, timeline]]))).toEqual({ tone: 'running', text: 'ci · Build' })
+  expect(summarize({ autoComplete: false } as PullRequest, checks, new Map([[9, timeline]]))).toMatchObject({ tone: 'running', text: 'ci · Build' })
 })
 
 type RecordState = 'pending' | 'inProgress' | 'completed'

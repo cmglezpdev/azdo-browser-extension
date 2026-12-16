@@ -25,7 +25,25 @@ export interface Run {
 
 export type Tone = 'good' | 'pending' | 'running' | 'bad' | 'neutral'
 
+/** What the pill can say, in the order that a PR meets them. The user can hide each one. */
+export const STATUSES = [
+  { key: 'noWorkItem', label: 'Needs a work item' },
+  { key: 'needsApproval', label: 'Needs approval' },
+  { key: 'changesRequested', label: 'Changes requested' },
+  { key: 'openComments', label: 'Open comments' },
+  { key: 'needsBuild', label: 'Needs a build' },
+  { key: 'building', label: 'Build queued or running, with its step' },
+  { key: 'buildFailed', label: 'Build failed' },
+  { key: 'buildExpired', label: 'Build expired' },
+  { key: 'otherCheck', label: 'Waiting for another check, or it failed' },
+  { key: 'checksFailed', label: 'Several checks failed' },
+  { key: 'ready', label: 'Ready to merge, or auto-completing' },
+] as const
+
+export type StatusKey = (typeof STATUSES)[number]['key']
+
 export interface Summary {
+  key: StatusKey
   tone: Tone
   text: string
 }
@@ -70,30 +88,31 @@ export function requiredCounts(checks: readonly Check[]): RequiredChecks {
 }
 
 /** Short, because the pill shares the title's line. The card has the full name. */
-const FAILED: Record<CheckKind, (check: Check) => string> = {
-  workItems: () => 'No work item',
-  reviewers: () => 'Changes requested',
-  comments: () => 'Open comments',
-  build: () => 'Build failed',
-  status: ({ name }) => `${name} failed`,
-  other: ({ name }) => name,
+const FAILED: Record<CheckKind, (check: Check) => Summary> = {
+  workItems: () => ({ key: 'noWorkItem', tone: 'bad', text: 'No work item' }),
+  reviewers: () => ({ key: 'changesRequested', tone: 'bad', text: 'Changes requested' }),
+  comments: () => ({ key: 'openComments', tone: 'bad', text: 'Open comments' }),
+  build: () => ({ key: 'buildFailed', tone: 'bad', text: 'Build failed' }),
+  status: ({ name }) => ({ key: 'otherCheck', tone: 'bad', text: `${name} failed` }),
+  other: ({ name }) => ({ key: 'otherCheck', tone: 'bad', text: name }),
 }
 
 function buildSummary(check: Check, run: Run | undefined): Summary {
-  if (check.state === 'pending') return { tone: 'pending', text: 'Needs a build' }
-  if (!run || run.stages.length === 0) return { tone: 'running', text: check.state === 'queued' ? 'Build queued' : `${check.name} running` }
+  if (check.state === 'pending') return { key: 'needsBuild', tone: 'pending', text: 'Needs a build' }
+  const building = (text: string): Summary => ({ key: 'building', tone: 'running', text })
+  if (!run || run.stages.length === 0) return building(check.state === 'queued' ? 'Build queued' : `${check.name} running`)
   const stage = run.stages.find(({ state }) => state === 'running' || state === 'waiting' || state === 'pending')
-  if (!stage) return { tone: 'running', text: `${check.name} running` }
-  return { tone: 'running', text: stage.state === 'running' ? `${check.name} · ${stage.name}` : 'Waiting for an agent' }
+  if (!stage) return building(`${check.name} running`)
+  return building(stage.state === 'running' ? `${check.name} · ${stage.name}` : 'Waiting for an agent')
 }
 
 const WAITING: Record<CheckKind, (check: Check, run: Run | undefined) => Summary> = {
-  workItems: () => ({ tone: 'pending', text: 'Needs a work item' }),
-  reviewers: () => ({ tone: 'pending', text: 'Needs approval' }),
-  comments: () => ({ tone: 'pending', text: 'Open comments' }),
+  workItems: () => ({ key: 'noWorkItem', tone: 'pending', text: 'Needs a work item' }),
+  reviewers: () => ({ key: 'needsApproval', tone: 'pending', text: 'Needs approval' }),
+  comments: () => ({ key: 'openComments', tone: 'pending', text: 'Open comments' }),
   build: buildSummary,
-  status: (check) => ({ tone: 'pending', text: `Waiting for ${check.name}` }),
-  other: (check) => ({ tone: 'pending', text: check.name }),
+  status: (check) => ({ key: 'otherCheck', tone: 'pending', text: `Waiting for ${check.name}` }),
+  other: (check) => ({ key: 'otherCheck', tone: 'pending', text: check.name }),
 }
 
 type Rule = (required: Check[], runs: ReadonlyMap<number, Run>) => Summary | null
@@ -103,9 +122,9 @@ const RULES: Rule[] = [
   (required) => {
     const failed = required.filter((check) => check.state === 'failed')
     if (failed.length === 0) return null
-    return { tone: 'bad', text: failed.length === 1 ? FAILED[failed[0]!.kind](failed[0]!) : `${failed.length} checks failed` }
+    return failed.length === 1 ? FAILED[failed[0]!.kind](failed[0]!) : { key: 'checksFailed', tone: 'bad', text: `${failed.length} checks failed` }
   },
-  (required) => (required.some((check) => check.state === 'expired') ? { tone: 'bad', text: 'Build expired' } : null),
+  (required) => (required.some((check) => check.state === 'expired') ? { key: 'buildExpired', tone: 'bad', text: 'Build expired' } : null),
   (required, runs) => {
     const next = required.find((check) => check.state !== 'passed')
     return next ? WAITING[next.kind](next, next.buildId === null ? undefined : runs.get(next.buildId)) : null
@@ -119,5 +138,5 @@ export function summarize(pr: PullRequest, checks: readonly Check[], runs: Reado
     const summary = rule(required, runs)
     if (summary) return summary
   }
-  return { tone: 'good', text: pr.autoComplete ? 'Auto-completing' : 'Ready to merge' }
+  return { key: 'ready', tone: 'good', text: pr.autoComplete ? 'Auto-completing' : 'Ready to merge' }
 }

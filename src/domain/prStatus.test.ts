@@ -23,7 +23,7 @@ const check = (kind: CheckKind, state: CheckState, over: Partial<Check> = {}): C
 const pr = (autoComplete = false) => ({ autoComplete }) as PullRequest
 const run = (...stages: [string, Run['stages'][number]['state']][]): Run => ({ stages: stages.map(([name, state]) => ({ name, state })) })
 
-const CASES: [string, Check[], Run | undefined, Summary][] = [
+const CASES: [string, Check[], Run | undefined, Omit<Summary, 'key'>][] = [
   ['every step passed', [check('reviewers', 'passed'), check('build', 'passed')], undefined, { tone: 'good', text: 'Ready to merge' }],
   ['no policies', [], undefined, { tone: 'good', text: 'Ready to merge' }],
   ['one failed check says what failed', [check('comments', 'failed'), check('workItems', 'pending')], undefined, { tone: 'bad', text: 'Open comments' }],
@@ -45,12 +45,28 @@ const CASES: [string, Check[], Run | undefined, Summary][] = [
 ]
 
 test.each(CASES)('%s', (_, checks, stages, expected) => {
-  expect(summarize(pr(), checks, new Map(stages ? [[7, stages]] : []))).toEqual(expected)
+  expect(summarize(pr(), checks, new Map(stages ? [[7, stages]] : []))).toMatchObject(expected)
+})
+
+test('each summary names the status that the user can hide', () => {
+  const key = (checks: Check[], runs = new Map<number, Run>()) => summarize(pr(), checks, runs).key
+  expect(key([check('workItems', 'failed')])).toBe('noWorkItem')
+  expect(key([check('workItems', 'pending')])).toBe('noWorkItem')
+  expect(key([check('reviewers', 'pending')])).toBe('needsApproval')
+  expect(key([check('reviewers', 'failed')])).toBe('changesRequested')
+  expect(key([check('comments', 'failed')])).toBe('openComments')
+  expect(key([check('build', 'pending')])).toBe('needsBuild')
+  expect(key([check('build', 'running')], new Map([[7, run(['Test', 'waiting'])]]))).toBe('building')
+  expect(key([check('build', 'failed')])).toBe('buildFailed')
+  expect(key([check('build', 'expired')])).toBe('buildExpired')
+  expect(key([check('status', 'pending')])).toBe('otherCheck')
+  expect(key([check('build', 'failed'), check('comments', 'failed')])).toBe('checksFailed')
+  expect(key([])).toBe('ready')
 })
 
 test('a PR set to auto-complete says so once nothing is left', () => {
-  expect(summarize(pr(true), [check('build', 'passed')], new Map())).toEqual({ tone: 'good', text: 'Auto-completing' })
-  expect(summarize(pr(true), [check('reviewers', 'pending')], new Map())).toEqual({ tone: 'pending', text: 'Needs approval' })
+  expect(summarize(pr(true), [check('build', 'passed')], new Map())).toMatchObject({ tone: 'good', text: 'Auto-completing' })
+  expect(summarize(pr(true), [check('reviewers', 'pending')], new Map())).toMatchObject({ tone: 'pending', text: 'Needs approval' })
 })
 
 test('the required counts treat every step that is not done as running', () => {
