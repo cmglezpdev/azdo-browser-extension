@@ -42,11 +42,18 @@ export interface PullRequest {
   autoComplete: boolean
   /** How many reviewers voted each way. Reviewers who did not vote are not counted. */
   votes: Votes
+  /** Reviewers marked required on the PR. Azure DevOps blocks the merge until each one approves, with or without a branch policy. */
+  requiredReviewers: RequiredReviewer[]
   author: Person
   sourceRef: string
   targetRef: string
   sourceCommit: string
   targetCommit: string
+}
+
+export interface RequiredReviewer {
+  name: string
+  vote: 'approved' | 'rejected' | 'none'
 }
 
 export interface Votes {

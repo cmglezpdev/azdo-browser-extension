@@ -137,8 +137,10 @@
   line-height: 20px;
 }
 .azx-status-card ol { margin: 0; padding: 0; list-style: none; }
-.azx-status-step { display: flex; align-items: center; gap: 8px; padding: 2px 0; }
-.azx-status-name { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.azx-status-step { display: flex; align-items: flex-start; gap: 8px; padding: 2px 0; }
+.azx-status-step > svg { margin-top: 2px; }
+/* A row names people, whose names can be long. It wraps, so the name stays whole. */
+.azx-status-name { flex: 1; min-width: 0; overflow-wrap: anywhere; }
 .azx-status-state { flex: none; color: var(--text-secondary-color, rgba(0, 0, 0, 0.55)); font-size: 12px; }
 .azx-status-stages { margin-left: 20px !important; }
 .azx-status-note { margin: 4px 0 0; color: var(--text-secondary-color, rgba(0, 0, 0, 0.55)); font-size: 12px; }

@@ -3,7 +3,7 @@ import { Slot } from '@/app/dom'
 import { buildUrl } from '@/azdo/client'
 import { useChecks, usePullRequest, useRuns } from '@/azdo/queries'
 import type { PullRequest, RepoRef } from '@/domain/model'
-import { byKind, CHECK_TONE, isBuilding, STAGE_TONE, summarize, type CheckState, type StageState, type StatusKey, type Tone } from '@/domain/prStatus'
+import { byKind, CHECK_TONE, isBuilding, STAGE_TONE, summarize, withRequiredReviewers, type CheckState, type StageState, type StatusKey, type Tone } from '@/domain/prStatus'
 import { HoverCard } from './HoverCard'
 import { useRowPrId } from './row'
 
@@ -47,7 +47,8 @@ const STAGE_WORDS: Record<StageState, string> = {
 
 
 function RowStatus({ title, pr, hidden }: { title: HTMLElement; pr: PullRequest; hidden: readonly StatusKey[] }) {
-  const { data: checks } = useChecks(pr)
+  const { data: policies } = useChecks(pr)
+  const checks = policies && withRequiredReviewers(pr, policies)
   const building = checks?.filter(isBuilding) ?? []
   const runs = useRuns(pr.repoRef, building.map((check) => check.buildId!))
   const [button, setButton] = useState<HTMLButtonElement | null>(null)

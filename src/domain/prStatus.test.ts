@@ -1,6 +1,6 @@
 import { expect, test } from 'vitest'
-import type { PullRequest } from './model'
-import { requiredCounts, summarize, type Check, type CheckKind, type CheckState, type Run, type Summary } from './prStatus'
+import type { PullRequest, RequiredReviewer } from './model'
+import { requiredCounts, summarize, withRequiredReviewers, type Check, type CheckKind, type CheckState, type Run, type Summary } from './prStatus'
 
 const NAMES: Record<CheckKind, string> = {
   workItems: 'Work items must be linked',
@@ -78,4 +78,20 @@ test('the required counts treat every step that is not done as running', () => {
     check('status', 'failed', { required: false }),
   ]
   expect(requiredCounts(checks)).toEqual({ passed: 1, failed: 1, running: 2 })
+})
+
+test('reviewers marked required on the PR read as one step, worded as the PR page words them', () => {
+  const policy = check('reviewers', 'passed', { name: 'At least 1 reviewer must approve' })
+  const step = (...requiredReviewers: [string, RequiredReviewer['vote']][]) =>
+    withRequiredReviewers({ requiredReviewers: requiredReviewers.map(([name, vote]) => ({ name, vote })) } as PullRequest, [policy]).slice(1)
+  expect(step()).toEqual([])
+  expect(step(['Dasley Tejeda', 'none'], ['Melissa Sales', 'approved'])).toMatchObject([{ kind: 'reviewers', name: 'Dasley Tejeda must approve', state: 'pending', required: true }])
+  expect(step(['Dasley Tejeda', 'none'], ['Carlos Gonzalez', 'none'])).toMatchObject([{ name: '2 required reviewers must approve', state: 'pending' }])
+  expect(step(['Debora Oliva', 'approved'], ['Javier Lima', 'approved'])).toMatchObject([{ name: '2 required reviewers approved', state: 'passed' }])
+  expect(step(['Debora Oliva', 'rejected'])).toMatchObject([{ state: 'failed' }])
+})
+
+test('a required reviewer who has not approved keeps the PR from being ready', () => {
+  const checks = withRequiredReviewers({ autoComplete: false, requiredReviewers: [{ name: 'Dasley Tejeda', vote: 'none' }] } as unknown as PullRequest, [check('reviewers', 'passed')])
+  expect(summarize(pr(), checks, new Map())).toMatchObject({ key: 'needsApproval', text: 'Needs approval' })
 })

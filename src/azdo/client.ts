@@ -102,7 +102,7 @@ interface RawPullRequest {
   isDraft?: boolean
   mergeStatus?: string
   /** `vote`: 10 approved, 5 approved with suggestions, 0 none, -5 waiting for the author, -10 rejected. */
-  reviewers?: { vote: number }[]
+  reviewers?: { vote: number; displayName: string; isRequired?: boolean }[]
   /** Left out when there are none. */
   labels?: { name: string; active: boolean }[]
   createdBy: RawIdentity
@@ -131,6 +131,9 @@ const toPullRequest = (repoRef: RepoRef, raw: RawPullRequest): PullRequest => ({
     waiting: (raw.reviewers ?? []).filter(({ vote }) => vote === -5).length,
     rejected: (raw.reviewers ?? []).filter(({ vote }) => vote === -10).length,
   },
+  requiredReviewers: (raw.reviewers ?? [])
+    .filter(({ isRequired }) => isRequired)
+    .map(({ displayName, vote }) => ({ name: displayName, vote: vote > 0 ? 'approved' : vote === -10 ? 'rejected' : 'none' })),
   author: toPerson(raw.createdBy),
   sourceRef: raw.sourceRefName,
   targetRef: raw.targetRefName,
@@ -360,7 +363,7 @@ interface RawPolicyEvaluation {
     isEnabled: boolean
     isBlocking?: boolean
     type: { id: string; displayName: string }
-    settings?: { displayName?: string; minimumApproverCount?: number; defaultDisplayName?: string; statusName?: string }
+    settings?: { displayName?: string; minimumApproverCount?: number; defaultDisplayName?: string; statusName?: string; buildDefinitionId?: number }
   }
   /** `buildId` is 0 while no build was queued. */
   context?: { buildId?: number; buildDefinitionName?: string | null; isExpired?: boolean }
@@ -378,14 +381,14 @@ const POLICY_KINDS: Record<string, CheckKind> = {
 const MINIMUM_REVIEWERS = 'fa4e907d-c16b-4a4c-9dfa-4906e5d171dd'
 
 /** Worded as the PR page words them. */
-function checkName(kind: CheckKind, { configuration: { type, settings }, context }: RawPolicyEvaluation): string {
+function checkName(kind: CheckKind, { configuration: { type, settings }, context }: RawPolicyEvaluation, pipelines: ReadonlyMap<number, string>): string {
   if (kind === 'workItems') return 'Work items must be linked'
   if (kind === 'comments') return 'Comments must be resolved'
   if (type.id === MINIMUM_REVIEWERS) {
     const count = settings?.minimumApproverCount ?? 1
     return `At least ${count} ${count === 1 ? 'reviewer' : 'reviewers'} must approve`
   }
-  if (kind === 'build') return settings?.displayName || context?.buildDefinitionName || type.displayName
+  if (kind === 'build') return settings?.displayName || context?.buildDefinitionName || pipelines.get(settings?.buildDefinitionId ?? 0) || type.displayName
   if (kind === 'status') return settings?.defaultDisplayName || settings?.statusName || type.displayName
   return type.displayName
 }
@@ -402,11 +405,12 @@ function checkState(kind: CheckKind, { status, context }: RawPolicyEvaluation): 
   return context?.buildId ? 'queued' : 'pending'
 }
 
-export function toCheck(raw: RawPolicyEvaluation): Check | null {
+/** `pipelines` names the build definitions, for a build policy that has not run yet. */
+export function toCheck(raw: RawPolicyEvaluation, pipelines: ReadonlyMap<number, string> = new Map()): Check | null {
   const kind = POLICY_KINDS[raw.configuration.type.id] ?? 'other'
   const state = checkState(kind, raw)
   if (!raw.configuration.isEnabled || state === null) return null
-  return { kind, name: checkName(kind, raw), required: raw.configuration.isBlocking ?? false, state, buildId: raw.context?.buildId || null }
+  return { kind, name: checkName(kind, raw, pipelines), required: raw.configuration.isBlocking ?? false, state, buildId: raw.context?.buildId || null }
 }
 
 interface TimelineRecord {
@@ -466,7 +470,20 @@ async function getChecksOn(pr: PullRequest, lane: Lane): Promise<Check[]> {
   const artifact = `vstfs:///CodeReview/CodeReviewId/${pr.projectId}/${pr.id}`
   const url = `${projectApi(pr.repoRef)}/policy/evaluations?artifactId=${encodeURIComponent(artifact)}&api-version=7.1-preview.1`
   const { value } = await request<{ value: RawPolicyEvaluation[] }>(url, { lane })
-  return value.flatMap((raw) => toCheck(raw) ?? [])
+  // A build that never ran has no name in its evaluation. The PR page shows its pipeline's name.
+  const unnamed = value.flatMap(({ configuration: { type, settings }, context }) =>
+    POLICY_KINDS[type.id] === 'build' && !settings?.displayName && !context?.buildDefinitionName && settings?.buildDefinitionId ? [settings.buildDefinitionId] : [],
+  )
+  const pipelines = new Map<number, string>()
+  if (unnamed.length > 0) {
+    const definitions = `${projectApi(pr.repoRef)}/build/definitions?${query({ definitionIds: [...new Set(unnamed)].join() })}`
+    const found = await request<{ value: { id: number; name: string }[] }>(definitions, { lane }).catch(() => ({ value: [] }))
+    for (const { id, name } of found.value) pipelines.set(id, name)
+  }
+  const checks = value.flatMap((raw) => toCheck(raw, pipelines) ?? [])
+  // Two policies of one type on overlapping scopes read the same. The PR page shows them once.
+  const row = ({ kind, name, required, state, buildId }: Check) => JSON.stringify([kind, name, required, state, buildId])
+  return checks.filter((check, at) => checks.findIndex((other) => row(other) === row(check)) === at)
 }
 
 /** The branch policies of a PR. Read for each row of a list, so it waits behind what the user asked for. */
