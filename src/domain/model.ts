@@ -38,6 +38,8 @@ export interface PullRequest {
   tags: string[]
   isDraft: boolean
   hasConflicts: boolean
+  /** Someone set it to complete once every required policy passes. */
+  autoComplete: boolean
   /** How many reviewers voted each way. Reviewers who did not vote are not counted. */
   votes: Votes
   author: Person

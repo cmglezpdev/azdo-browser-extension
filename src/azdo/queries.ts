@@ -3,6 +3,7 @@ import { useEffect, useMemo, useRef } from 'react'
 import { joinHistory, traceLines, type Origin } from '@/domain/blame'
 import type { Commit, PullRequest, RepoRef, Thread } from '@/domain/model'
 import { classifyFiles, type FileOwner } from '@/domain/ownership'
+import { awaitsBuild, isFinished, requiredCounts, type Run } from '@/domain/prStatus'
 import { buildStack, type Dependency, type PrCommits, type Stack } from '@/domain/stack'
 import * as azdo from './client'
 import { cachedPrCommits } from './commitCache'
@@ -107,11 +108,26 @@ const prCommitsQuery = (pr: PullRequest) => ({
 export const usePrCommits = (pr: PullRequest) =>
   useQuery({ ...prCommitsQuery(pr), enabled: Boolean(pr.sourceCommit && pr.targetCommit) }).data
 
+const checksQuery = (pr: PullRequest) => ({ queryKey: ['checks', pr.repoRef, pr.id, pr.sourceCommit], queryFn: () => azdo.getChecks(pr) })
+
 /** The required checks of each PR. Undefined for one that is loading or could not be read. */
 export const useRequiredChecks = (prs: PullRequest[]) =>
+  useQueries({ queries: prs.map((pr) => ({ ...checksQuery(pr), select: requiredCounts })) }).map((result) => result.data)
+
+/** The policies of a PR. Read again while a build runs, because nobody reloads a list to see it finish. */
+export const useChecks = (pr: PullRequest) =>
+  useQuery({ ...checksQuery(pr), refetchInterval: ({ state }) => (state.data?.some(awaitsBuild) ? 30 * SECOND : false) })
+
+/** The stages of these builds, by build id, without the ones that are loading or failed. */
+export const useRuns = (repoRef: RepoRef, buildIds: number[]): ReadonlyMap<number, Run> =>
   useQueries({
-    queries: prs.map((pr) => ({ queryKey: ['required-checks', pr.repoRef, pr.id, pr.sourceCommit], queryFn: () => azdo.getRequiredChecks(pr) })),
-  }).map((result) => result.data)
+    queries: buildIds.map((buildId) => ({
+      queryKey: ['run', repoRef, buildId],
+      queryFn: () => azdo.getRun(repoRef, buildId),
+      refetchInterval: ({ state }: { state: { data?: Run } }) => (state.data && isFinished(state.data) ? false : 15 * SECOND),
+    })),
+    combine: (results) => new Map(results.flatMap(({ data }, index) => (data ? [[buildIds[index]!, data] as const] : []))),
+  })
 
 export interface RepoStack {
   stack: Stack

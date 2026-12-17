@@ -47,9 +47,17 @@ const VISITS: Visit[] = [
   {
     name: 'the Active list',
     url: list('active'),
-    mock: mockMergedPr,
+    mock: async (context) => {
+      await mockMergedPr(context)
+      await mockJson(context, /\/policy\/evaluations\?/, { value: [] })
+    },
     native: (page) => listRow(page, LIVE.prId),
-    ours: (page) => [listRow(page, LIVE.prId).getByRole('button', { name: /^Open comments/ }), pill(page), filterField(page, 'Conflicts')],
+    ours: (page) => [
+      listRow(page, LIVE.prId).getByRole('button', { name: /^Open comments/ }),
+      pill(page),
+      listRow(page, LIVE.prId).getByRole('button', { name: 'Status: Ready to merge' }),
+      filterField(page, 'Conflicts'),
+    ],
   },
   {
     name: 'the Mine list',

@@ -1,6 +1,7 @@
 import { browser } from 'wxt/browser'
 import { DEFAULT_TEST_GLOBS } from '@/domain/globs'
 import { DEFAULT_PROMPTS, type PromptPreset } from '@/domain/prompts'
+import type { StatusKey } from '@/domain/prStatus'
 import { FEATURE_GROUPS, type FeatureKey } from './features'
 
 export interface Settings extends Record<FeatureKey, boolean> {
@@ -13,6 +14,8 @@ export interface Settings extends Record<FeatureKey, boolean> {
   /** The state of the toolbar button that `onlyMyChangesButton` shows. */
   hideOtherPrFiles: boolean
   prompts: PromptPreset[]
+  /** The statuses that `prStatus` does not show. */
+  hiddenStatuses: StatusKey[]
 }
 
 const ALL_ON = Object.fromEntries(FEATURE_GROUPS.flatMap(({ features }) => features.map(({ key }) => [key, true]))) as Record<FeatureKey, boolean>
@@ -25,6 +28,7 @@ export const DEFAULT_SETTINGS: Settings = {
   hideTests: false,
   hideOtherPrFiles: false,
   prompts: DEFAULT_PROMPTS,
+  hiddenStatuses: [],
 }
 
 /*

@@ -70,7 +70,7 @@ test('a summary that auto-close is about to close does not count as an open comm
 const POLICIES = /policy\/evaluations/
 const policy = (status: string, buildId: number, displayName: string) => ({
   status,
-  configuration: { isEnabled: true, type: { displayName: 'Build' }, settings: { displayName } },
+  configuration: { isEnabled: true, type: { id: '0609b952-1397-4640-95ec-e00a01b2c241', displayName: 'Build' }, settings: { displayName } },
   context: { buildId, buildDefinitionName: 'ci' },
 })
 
