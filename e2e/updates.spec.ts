@@ -1,8 +1,9 @@
 import type { BrowserContext, Page, Worker } from '@playwright/test'
+import { GITHUB_REPO } from '../src/constants'
 import { expect, saveSettings, test } from './harness'
 
-const LATEST = 'https://api.github.com/repos/cmglezpdev/refined-azdo/releases/latest'
-const releaseUrl = (version: string) => `https://github.com/cmglezpdev/refined-azdo/releases/tag/v${version}`
+const LATEST = `https://api.github.com/repos/${GITHUB_REPO}/releases/latest`
+const releaseUrl = (version: string) => `https://github.com/${GITHUB_REPO}/releases/tag/v${version}`
 
 const serviceWorker = async (context: BrowserContext) => context.serviceWorkers()[0] ?? (await context.waitForEvent('serviceworker'))
 

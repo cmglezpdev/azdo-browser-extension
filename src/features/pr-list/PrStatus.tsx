@@ -161,6 +161,7 @@ const PERSON = (
 
 /** The shape says which step, the color says how it stands. */
 const STATUS_GLYPHS: Record<StatusKey, ReactNode> = {
+  draft: <path d="M10.2 3.3l2.5 2.5-7 7H3.2v-2.5z" />,
   noWorkItem: (
     <>
       <path d="M6.8 9.2a2.8 2.8 0 0 0 4 0l2-2a2.8 2.8 0 0 0-4-4l-.9.9" />
@@ -199,6 +200,14 @@ const STATUS_GLYPHS: Record<StatusKey, ReactNode> = {
     <>
       {CIRCLE}
       <path d="M8 4.8v3.8M8 11v.2" />
+    </>
+  ),
+  conflicts: (
+    <>
+      <circle cx="4.5" cy="3.8" r="1.5" />
+      <circle cx="4.5" cy="12.2" r="1.5" />
+      <circle cx="11.5" cy="8" r="1.5" />
+      <path d="M4.5 5.3v5.4M4.5 5.3c0 2.2 2 2.7 5.5 2.7" />
     </>
   ),
   ready: (

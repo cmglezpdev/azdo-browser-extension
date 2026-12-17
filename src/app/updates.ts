@@ -1,4 +1,5 @@
 import { browser } from 'wxt/browser'
+import { GITHUB_REPO } from '@/constants'
 import { isNewer, parseRelease, type Release } from '@/domain/version'
 import { loadSettings, PREFIX } from './settings'
 
@@ -8,7 +9,7 @@ import { loadSettings, PREFIX } from './settings'
  * `availableUpdate` of that.
  */
 export const RELEASE_KEY = 'latestRelease'
-const LATEST_URL = 'https://api.github.com/repos/cmglezpdev/refined-azdo/releases/latest'
+const LATEST_URL = `https://api.github.com/repos/${GITHUB_REPO}/releases/latest`
 const ALARM = 'update-check'
 const EVERY_MINUTES = 6 * 60
 

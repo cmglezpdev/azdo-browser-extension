@@ -1,4 +1,5 @@
 import { browser } from 'wxt/browser'
+import { DEFAULT_REVIEW_BOTS } from '@/domain/bots'
 import { DEFAULT_TEST_GLOBS } from '@/domain/globs'
 import { DEFAULT_PROMPTS, type PromptPreset } from '@/domain/prompts'
 import type { StatusKey } from '@/domain/prStatus'
@@ -22,7 +23,7 @@ const ALL_ON = Object.fromEntries(FEATURE_GROUPS.flatMap(({ features }) => featu
 
 export const DEFAULT_SETTINGS: Settings = {
   ...ALL_ON,
-  reviewBots: ['Cursor'],
+  reviewBots: DEFAULT_REVIEW_BOTS,
   autoCloseBotSummaries: 'mine',
   testGlobs: DEFAULT_TEST_GLOBS,
   hideTests: false,

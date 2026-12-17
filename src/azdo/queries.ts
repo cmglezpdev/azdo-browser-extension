@@ -1,5 +1,6 @@
 import { keepPreviousData, QueryClient, useInfiniteQuery, useQueries, useQuery } from '@tanstack/react-query'
 import { useEffect, useMemo, useRef } from 'react'
+import { SECOND } from '@/constants'
 import { joinHistory, traceLines, type Origin } from '@/domain/blame'
 import type { Commit, PullRequest, RepoRef, Thread } from '@/domain/model'
 import { classifyFiles, type FileOwner } from '@/domain/ownership'
@@ -12,7 +13,6 @@ import { getPullRequestFromOtherOrg } from './otherOrg'
 
 export type { FileVersion }
 
-const SECOND = 1000
 const FOREVER = { staleTime: Infinity, gcTime: 10 * 60 * SECOND }
 
 export const queryClient = new QueryClient({

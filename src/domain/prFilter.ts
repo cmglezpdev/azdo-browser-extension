@@ -1,3 +1,5 @@
+import { DAY } from '@/constants'
+
 /** Days since the last update: more than the first number, at most the second. */
 export const UPDATED_RANGES = {
   'last-day': { label: 'Last 24 hours', days: [-Infinity, 1] },
@@ -32,11 +34,9 @@ export interface PrFacts {
 export const isSet = (filter: PrFilter) =>
   filter.tags.length > 0 || filter.conflicts !== null || filter.openComments !== null || filter.updated !== null
 
-const DAY_MS = 24 * 60 * 60 * 1000
-
 function isWithin(range: UpdatedRange, date: string, now: number): boolean {
   const [over, upTo] = UPDATED_RANGES[range].days
-  const days = (now - Date.parse(date)) / DAY_MS
+  const days = (now - Date.parse(date)) / DAY
   return days > over && days <= upTo
 }
 

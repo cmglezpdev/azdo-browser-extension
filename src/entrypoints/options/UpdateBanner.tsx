@@ -1,9 +1,10 @@
 import { useEffect, useState } from 'react'
 import { browser } from 'wxt/browser'
 import { availableUpdate, installedVersion, readLatestRelease, RELEASE_KEY } from '@/app/updates'
+import { GITHUB_REPO } from '@/constants'
 import type { Release } from '@/domain/version'
 
-const INSTALL_STEPS = 'https://github.com/cmglezpdev/refined-azdo#1-download-the-extension'
+const INSTALL_STEPS = `https://github.com/${GITHUB_REPO}#1-download-the-extension`
 
 function useLatestRelease(): Release | undefined {
   const [latest, setLatest] = useState<Release>()

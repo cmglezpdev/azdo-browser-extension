@@ -4,6 +4,7 @@ import { Slot, useAnchors } from '@/app/dom'
 import { prUrl } from '@/app/route'
 import { saveSettings, type Settings } from '@/app/settings'
 import { useDiff, useOwnership, usePullRequest, useRepoFiles, type Ownership } from '@/azdo/queries'
+import { MARK } from '@/constants'
 import { matchesAny } from '@/domain/globs'
 import { FileViewer } from './FileViewer'
 import { openDiff, useNativeFiles, useNativePick, useTreeRules, type FileTag } from './nativeTree'
@@ -12,8 +13,6 @@ import { HideToggle, ModeSwitch, type TreeMode } from './Toolbar'
 import './pr-files.css'
 
 const MODE_KEY = 'azx-tree-mode'
-/** On the document while new files show in blue. The page owns the rows, so CSS does the rest. */
-const COLOR_NEW_FILES = 'data-azx-color-new-files'
 const readMode = (): TreeMode => (sessionStorage.getItem(MODE_KEY) === 'repository' ? 'repository' : 'changes')
 
 export function PrFiles({ route, settings }: { route: PrRoute; settings: Settings }) {
@@ -50,8 +49,8 @@ export function PrFiles({ route, settings }: { route: PrRoute; settings: Setting
 
   useEffect(() => {
     if (!colorNewFiles) return
-    document.documentElement.setAttribute(COLOR_NEW_FILES, '')
-    return () => document.documentElement.removeAttribute(COLOR_NEW_FILES)
+    document.documentElement.setAttribute(MARK.colorNewFiles, '')
+    return () => document.documentElement.removeAttribute(MARK.colorNewFiles)
   }, [colorNewFiles])
 
   const closeViewer = useCallback(() => setOpened(null), [])

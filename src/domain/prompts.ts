@@ -1,3 +1,4 @@
+import { FIX_LABEL, REVIEWED_BY } from './bots'
 import { branchName, type Conflict, type PullRequest, type Thread } from './model'
 import { isOpen, isReviewBotSummary } from './threads'
 
@@ -130,13 +131,11 @@ export const threadsToResolve = (threads: Thread[], meId: string | null, bots: s
 
 const CODE = '```[\\s\\S]*?```|`[^`\\n]+`'
 const HTML_COMMENT = '<!--[\\s\\S]*?-->'
-const FIX_LABEL = '(?:fix|open|view) (?:(?:it|this|all) )?(?:in|with) (?:cursor|web|claude|codex|copilot)[^\\]<]*'
 const FIX_LINK = [
   `\\[!\\[${FIX_LABEL}\\]\\([^)]*\\)\\]\\([^)]*\\)`,
   `\\[\\W*${FIX_LABEL}\\]\\([^)]*\\)`,
   `<a\\b[^>]*>(?:(?!</a>)[\\s\\S])*?${FIX_LABEL}(?:(?!</a>)[\\s\\S])*</a>`,
 ].join('|')
-const REVIEWED_BY = '^(?:<\\w+>)*[^\\w\\n]*Reviewed by [^\\n]*\\b(?:bugbot|bot|copilot|claude|codex)\\b[^\\n]*$'
 const NOISE = new RegExp(`(${CODE})|${HTML_COMMENT}|${FIX_LINK}|${REVIEWED_BY}`, 'gim')
 const EMPTY_LINE = new RegExp(`(${CODE})|^(?:\\s|&nbsp;|[·・•|]|</?(?:p|sup|sub|div)>)+$`, 'gm')
 
