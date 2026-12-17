@@ -1,5 +1,17 @@
 # Changelog
 
+## [0.3.0](https://github.com/cmglezpdev/refined-azdo/compare/v0.2.0...v0.3.0) (2026-12-17)
+
+
+### Features
+
+* **pr-list:** the status card lists the required reviewers who still have to approve ([#18](https://github.com/cmglezpdev/refined-azdo/issues/18)) ([4fc9c54](https://github.com/cmglezpdev/refined-azdo/commit/4fc9c545978d18cbf5fdf2ba5c73a49ae4798b55))
+
+
+### Bug Fixes
+
+* **pr-list:** the status says when a pull request is a draft or has merge conflicts ([#20](https://github.com/cmglezpdev/refined-azdo/issues/20)) ([b69088b](https://github.com/cmglezpdev/refined-azdo/commit/b69088b864b37349cfb56fdfdaf9678ded5610ea))
+
 ## [0.2.0](https://github.com/cmglezpdev/refined-azdo/compare/v0.1.0...v0.2.0) (2026-12-17)
 
 
