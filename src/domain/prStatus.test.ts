@@ -95,3 +95,17 @@ test('a required reviewer who has not approved keeps the PR from being ready', (
   const checks = withRequiredReviewers({ autoComplete: false, requiredReviewers: [{ name: 'Dasley Tejeda', vote: 'none' }] } as unknown as PullRequest, [check('reviewers', 'passed')])
   expect(summarize(pr(), checks, new Map())).toMatchObject({ key: 'needsApproval', text: 'Needs approval' })
 })
+
+test('merge conflicts block the merge before anything else', () => {
+  const conflicted = { autoComplete: true, isDraft: true, hasConflicts: true } as PullRequest
+  expect(summarize(conflicted, [check('build', 'passed')], new Map())).toEqual({ key: 'conflicts', tone: 'bad', text: 'Merge conflicts' })
+  expect(summarize(conflicted, [check('build', 'failed')], new Map())).toMatchObject({ key: 'conflicts' })
+})
+
+test('a draft waits on its author, but still shows what failed', () => {
+  const draft = { autoComplete: false, isDraft: true, hasConflicts: false } as PullRequest
+  expect(summarize(draft, [check('build', 'passed')], new Map())).toEqual({ key: 'draft', tone: 'neutral', text: 'Draft' })
+  expect(summarize(draft, [check('reviewers', 'pending')], new Map())).toMatchObject({ key: 'draft' })
+  expect(summarize(draft, [check('build', 'failed')], new Map())).toMatchObject({ key: 'buildFailed' })
+  expect(summarize(draft, [check('build', 'expired')], new Map())).toMatchObject({ key: 'buildExpired' })
+})

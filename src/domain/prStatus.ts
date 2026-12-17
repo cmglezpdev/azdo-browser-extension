@@ -27,6 +27,7 @@ export type Tone = 'good' | 'pending' | 'running' | 'bad' | 'neutral'
 
 /** What the status can say, in the order that a PR meets them. The user can hide each one. */
 export const STATUSES = [
+  { key: 'draft', label: 'Draft' },
   { key: 'noWorkItem', label: 'Needs a work item' },
   { key: 'needsApproval', label: 'Needs approval' },
   { key: 'changesRequested', label: 'Changes requested' },
@@ -37,6 +38,7 @@ export const STATUSES = [
   { key: 'buildExpired', label: 'Build expired' },
   { key: 'otherCheck', label: 'Waiting for another check, or it failed' },
   { key: 'checksFailed', label: 'Several checks failed' },
+  { key: 'conflicts', label: 'Merge conflicts' },
   { key: 'ready', label: 'Ready to merge, or auto-completing' },
 ] as const
 
@@ -127,16 +129,20 @@ const WAITING: Record<CheckKind, (check: Check, run: Run | undefined) => Summary
   other: (check) => ({ key: 'otherCheck', tone: 'pending', text: check.name }),
 }
 
-type Rule = (required: Check[], runs: ReadonlyMap<number, Run>) => Summary | null
+type Rule = (required: Check[], runs: ReadonlyMap<number, Run>, pr: PullRequest) => Summary | null
 
 /** Worst first. The first rule that says something is the summary. */
 const RULES: Rule[] = [
+  // Azure DevOps cannot build or complete the merge until the conflicts are gone.
+  (_, __, pr) => (pr.hasConflicts ? { key: 'conflicts', tone: 'bad', text: 'Merge conflicts' } : null),
   (required) => {
     const failed = required.filter((check) => check.state === 'failed')
     if (failed.length === 0) return null
     return failed.length === 1 ? FAILED[failed[0]!.kind](failed[0]!) : { key: 'checksFailed', tone: 'bad', text: `${failed.length} checks failed` }
   },
   (required) => (required.some((check) => check.state === 'expired') ? { key: 'buildExpired', tone: 'bad', text: 'Build expired' } : null),
+  // A draft waits on its author. What failed still shows, because the author is who fixes it.
+  (_, __, pr) => (pr.isDraft ? { key: 'draft', tone: 'neutral', text: 'Draft' } : null),
   (required, runs) => {
     const next = required.find((check) => check.state !== 'passed')
     return next ? WAITING[next.kind](next, next.buildId === null ? undefined : runs.get(next.buildId)) : null
@@ -147,7 +153,7 @@ const RULES: Rule[] = [
 export function summarize(pr: PullRequest, checks: readonly Check[], runs: ReadonlyMap<number, Run>): Summary {
   const required = byKind(checks).filter((check) => check.required)
   for (const rule of RULES) {
-    const summary = rule(required, runs)
+    const summary = rule(required, runs, pr)
     if (summary) return summary
   }
   return { key: 'ready', tone: 'good', text: pr.autoComplete ? 'Auto-completing' : 'Ready to merge' }
