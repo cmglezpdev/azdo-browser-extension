@@ -14,6 +14,7 @@ A Chromium extension that improves the pull request and file pages of Azure DevO
 | --- | --- |
 | `src/constants.ts` | Values that several layers share, or that name something outside the code: the hosts, the GitHub repo, our `data-azx-*` marks, time units. It imports nothing. |
 | `src/domain/` | Pure logic with unit tests. No DOM, no fetch, no React. |
+| `src/domain/bots.ts` | What we assume about the bots that review pull requests: their default names and their wording. Teach a new bot here. |
 | `src/azdo/client.ts` | Every Azure DevOps call. Parses raw JSON into domain types here and nowhere else. |
 | `src/azdo/history.ts` | Reads a file's history for blame, and follows it through moves. |
 | `src/azdo/commitCache.ts` | Keeps the commits of open PRs between page loads. |
