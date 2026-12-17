@@ -51,6 +51,12 @@ Every feature is on at first. You can turn each one off in the [settings](#setti
 | --- | --- |
 | **Material icons** | Files and folders show their [Material Icon Theme](https://github.com/material-extensions/vscode-material-icon-theme) icon, the same ones as in Material Icons for GitHub. They are in **Repos > Files** and in the changed files of pull requests, commits and branch comparisons. |
 
+### Extension
+
+| Feature | Description |
+| --- | --- |
+| **New versions** | When a new release is out, the extension's icon shows **NEW**. Click it, and the settings page says what changed and how to update. |
+
 ## Install
 
 The extension is not in the Chrome Web Store. Each release has a zip with the built extension, so you do not need Node.js or a copy of this repository. To change the code, see [Contributing](#contributing).
@@ -83,8 +89,10 @@ Keep the folder. The browser loads the extension from there every time it starts
 
 ### Update
 
+The browser does not update an extension that you added this way. Instead, the extension's icon shows **NEW** when a new release is out, and its settings page shows the version you have.
+
 1. Run the same command again. If you downloaded the zip by hand, replace the contents of the folder with the contents of the new zip.
-2. Click the reload arrow on the extension's card, then reload the Azure DevOps tab.
+2. Click **Reload the extension** on the settings page, or the reload arrow on the extension's card. Then reload the Azure DevOps tab.
 
 Use the same folder each time, because the browser gives an unpacked extension its ID from the folder's path. In another folder the extension gets a new ID and starts with empty settings.
 
@@ -100,7 +108,9 @@ Use the same folder each time, because the browser gives an unpacked extension i
 
 ## Privacy
 
-The extension talks only to Azure DevOps, with the session of your browser. It has no server and no tracking. Your settings are in the browser's own sync storage.
+The extension talks to Azure DevOps, with the session of your browser. It has no server and no tracking. Your settings are in the browser's own sync storage.
+
+Every few hours it also asks GitHub for the latest release of this repository. That call has no sign-in and sends nothing from Azure DevOps. To stop it, turn off **New versions** in the settings.
 
 The **Waiting on** section writes nothing to the pull request. What you hide there is saved in this browser only. When a linked pull request is in another organization, the extension reads it from there, with your sign-in to that organization.
 

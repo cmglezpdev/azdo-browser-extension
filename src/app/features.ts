@@ -34,7 +34,7 @@ const GROUPS = [
       { key: 'mergeOrder', label: 'Merge order', hint: 'Says which open pull requests to merge before this one, and how close each is to its merge.' },
       { key: 'waitingOn', label: 'Waiting on', hint: 'A section in the sidebar with the live status of the pull requests that the author links to.' },
       { key: 'workItemTime', label: 'Time on work items', hint: 'Each linked work item shows the time spent and the estimate, in place of its last update.' },
-      { key: 'promptMenu', label: 'Prompt menu', hint: 'A Copy prompt button in the header, for a failing build, the open comments and the conflicts.' },
+      { key: 'promptMenu', label: 'Prompt menu', hint: 'A Copy prompt button in the header, for a failing build, the open comments, the conflicts and reviewing the pull request.' },
       { key: 'commentPrompts', label: 'Prompt for one comment', hint: 'A copy button on each open comment.' },
     ],
   },
@@ -45,12 +45,17 @@ const GROUPS = [
       { key: 'hideTestsButton', label: 'Hide tests', hint: 'A button that hides the tests from the tree.' },
       { key: 'otherPrChanges', label: 'Changes from other pull requests', hint: 'Marks the files and lines that came from another open pull request.' },
       { key: 'onlyMyChangesButton', label: 'Only my changes', hint: 'A button that hides the files that came from other pull requests.' },
+      { key: 'colorNewFiles', label: 'New files in blue', hint: 'The tree shows the name of a new file in blue, in place of the + tag that takes room from it.' },
       { key: 'blame', label: 'Blame on click', hint: 'Click a line to see who last changed it, when, and in which pull request.' },
     ],
   },
   {
     title: 'Icons',
     features: [{ key: 'materialIcons', label: 'Material icons', hint: 'Files and folders show the icon of their type, also in Repos and in commits.' }],
+  },
+  {
+    title: 'Extension',
+    features: [{ key: 'updateCheck', label: 'New versions', hint: 'Asks GitHub for the latest release every few hours, and marks the icon when there is a new one.' }],
   },
 ] as const satisfies readonly FeatureGroup<string>[]
 

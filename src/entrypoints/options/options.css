@@ -42,6 +42,8 @@ header {
   background: var(--page);
 }
 
+.title { display: flex; align-items: baseline; gap: 8px; }
+
 h1, h2, p, fieldset { margin: 0; }
 h1 { font-size: 21px; line-height: 28px; font-weight: 600; }
 h2 { font-size: 17px; line-height: 24px; font-weight: 600; }
@@ -58,6 +60,10 @@ section {
 }
 section > .field-header + .hint { margin-top: -20px; }
 section > .button { align-self: flex-start; }
+
+.update { gap: 12px; border-left: 4px solid var(--accent); }
+.update code { white-space: nowrap; }
+.update-reload { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; margin-top: 4px; }
 
 .hint { color: var(--muted); font-size: 12px; line-height: 16px; }
 .warning { color: var(--warning); font-size: 12px; line-height: 16px; }

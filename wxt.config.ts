@@ -20,7 +20,7 @@ export default defineConfig({
   manifest: {
     name: 'Refined AzDO',
     description: 'A faster pull request workflow for Azure DevOps.',
-    permissions: ['storage'],
+    permissions: ['storage', 'alarms'],
     host_permissions: HOSTS,
     icons: { 16: 'icon-16.png', 48: 'icon-48.png', 128: 'icon-128.png' },
     action: { default_title: 'Refined AzDO settings' },

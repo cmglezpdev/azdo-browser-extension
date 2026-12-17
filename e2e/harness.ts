@@ -23,7 +23,8 @@ export const test = base.extend<{ context: BrowserContext; page: Page }>({
       channel: 'chromium',
       viewport: { width: 1500, height: 950 },
       permissions: ['clipboard-read', 'clipboard-write'],
-      args: [`--disable-extensions-except=${extension}`, `--load-extension=${extension}`],
+      // Tests never ask GitHub for the latest release. Those that need one answer it with `context.route`.
+      args: [`--disable-extensions-except=${extension}`, `--load-extension=${extension}`, '--host-resolver-rules=MAP api.github.com ~NOTFOUND'],
     })
     await use(context)
     await context.unrouteAll({ behavior: 'ignoreErrors' })

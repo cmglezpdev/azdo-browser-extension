@@ -12,7 +12,7 @@ const SWITCHES = FEATURE_GROUPS.flatMap(({ features }) => features.map(({ key })
 const ALL_OFF: Partial<Settings> = { ...Object.fromEntries(SWITCHES.map((key) => [key, false])), autoCloseBotSummaries: 'off' }
 const only = (...keys: FeatureKey[]): Partial<Settings> => ({ ...ALL_OFF, ...Object.fromEntries(keys.map((key) => [key, true])) })
 
-const OURS = '.azx:not(.azx-root), .azx-root > :not(.azx-toasts:empty), [data-azx-icon], [data-azx-background], [data-azx-hidden], [data-azx-tag]'
+const OURS = '.azx:not(.azx-root), .azx-root > :not(.azx-toasts:empty), [data-azx-icon], [data-azx-background], [data-azx-hidden], [data-azx-tag], [data-azx-color-new-files]'
 
 const button = (page: Page, name: string) => page.getByRole('button', { name, exact: true })
 const treeRow = (page: Page, path: string) => page.locator(`${TREE_ROW}[${ATTR.path}="${path}"]`)
@@ -95,6 +95,7 @@ const VISITS: Visit[] = [
       button(page, 'Only my changes'),
       treeRow(page, '/README.md').locator('[data-azx-tag]'),
       treeRow(page, '/README.md').locator('[data-azx-icon]'),
+      page.locator('[data-azx-color-new-files] .bolt-page'),
     ],
   },
 ]
