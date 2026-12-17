@@ -2,6 +2,7 @@ import type { BrowserContext, Locator, Page } from '@playwright/test'
 import { FEATURE_GROUPS, type FeatureKey } from '../src/app/features'
 import type { Settings } from '../src/app/settings'
 import { ATTR, CODE_EDITOR, FILE_VIEW, TREE_ROW } from '../src/bridge/protocol'
+import { MARK } from '../src/constants'
 import { expect, LIVE, mockJson, mockMergedPr, mockPrList, mockWorkItems, rawThread, saveSettings, signInAs, test, type ListedPr } from './harness'
 
 const PR = `${LIVE.repo}/pullrequest/${LIVE.prId}`
@@ -12,7 +13,7 @@ const SWITCHES = FEATURE_GROUPS.flatMap(({ features }) => features.map(({ key })
 const ALL_OFF: Partial<Settings> = { ...Object.fromEntries(SWITCHES.map((key) => [key, false])), autoCloseBotSummaries: 'off' }
 const only = (...keys: FeatureKey[]): Partial<Settings> => ({ ...ALL_OFF, ...Object.fromEntries(keys.map((key) => [key, true])) })
 
-const OURS = '.azx:not(.azx-root), .azx-root > :not(.azx-toasts:empty), [data-azx-icon], [data-azx-background], [data-azx-hidden], [data-azx-tag], [data-azx-color-new-files]'
+const OURS = ['.azx:not(.azx-root)', '.azx-root > :not(.azx-toasts:empty)', ...Object.values(MARK).map((mark) => `[${mark}]`)].join(', ')
 
 const button = (page: Page, name: string) => page.getByRole('button', { name, exact: true })
 const treeRow = (page: Page, path: string) => page.locator(`${TREE_ROW}[${ATTR.path}="${path}"]`)

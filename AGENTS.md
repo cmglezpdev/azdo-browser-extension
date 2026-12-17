@@ -12,6 +12,7 @@ A Chromium extension that improves the pull request and file pages of Azure DevO
 
 | Path | Holds |
 | --- | --- |
+| `src/constants.ts` | Values that several layers share, or that name something outside the code: the hosts, the GitHub repo, our `data-azx-*` marks, time units. It imports nothing. |
 | `src/domain/` | Pure logic with unit tests. No DOM, no fetch, no React. |
 | `src/azdo/client.ts` | Every Azure DevOps call. Parses raw JSON into domain types here and nowhere else. |
 | `src/azdo/history.ts` | Reads a file's history for blame, and follows it through moves. |
@@ -28,6 +29,7 @@ A Chromium extension that improves the pull request and file pages of Azure DevO
 
 - Every feature has a row in `src/app/features.ts`, which makes its setting and its switch. Only closing bot summaries has none, because its own setting has an Off. When a feature is off, it renders nothing and makes no calls of its own.
 - Find page elements with `useAnchors(selector)` and render into the page with `<Slot>`. Azure DevOps re-renders at any time, and `Slot` puts itself back.
+- A constant that one file uses stays in that file. It moves to `src/constants.ts` only when a second layer needs it, or when it names something outside the code. A new `data-azx-*` attribute goes in `MARK`, or in `ATTR` when the page script writes it.
 - Prefer stable hooks for selectors, in this order: our `data-azx-*` attributes, `repos-*` classes, `__bolt-*` ids, roles. Never match on visible text that can be translated or change.
 - If a selector matches nothing, the feature shows nothing. It never breaks the page.
 - Take colors from the Azure DevOps CSS variables, so light and dark themes both work. Reuse its `bolt-button` classes for buttons. Prefix our own classes with `azx-`.

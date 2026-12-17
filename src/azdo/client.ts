@@ -68,12 +68,15 @@ function errorMessage(body: string): string | undefined {
   }
 }
 
-const API = 'api-version=7.1'
+const API_VERSION = '7.1'
+const API = `api-version=${API_VERSION}`
+/** For the endpoints that Azure DevOps still calls a preview. */
+const PREVIEW_API = `api-version=${API_VERSION}-preview.1`
 
 const projectApi = ({ orgUrl, project }: RepoRef) => `${orgUrl}/${encodeURIComponent(project)}/_apis`
 const repoApi = (repoRef: RepoRef) => `${projectApi(repoRef)}/git/repositories/${encodeURIComponent(repoRef.repo)}`
 const query = (values: Record<string, string | number | boolean>) =>
-  Object.entries({ ...values, 'api-version': '7.1' })
+  Object.entries({ ...values, 'api-version': API_VERSION })
     .map(([key, value]) => `${key}=${encodeURIComponent(value)}`)
     .join('&')
 
@@ -201,7 +204,7 @@ function toChanges(conflictType: string): Conflict['changes'] {
 }
 
 export async function getConflicts({ repoRef, id }: PullRequest): Promise<Conflict[]> {
-  const url = `${repoApi(repoRef)}/pullRequests/${id}/conflicts?excludeResolved=true&$top=500&api-version=7.1-preview.1`
+  const url = `${repoApi(repoRef)}/pullRequests/${id}/conflicts?excludeResolved=true&$top=500&${PREVIEW_API}`
   const { value } = await request<{ value: { conflictType: string; conflictPath: string }[] }>(url)
   return value.map(({ conflictType, conflictPath }) => ({ path: conflictPath, changes: toChanges(conflictType) }))
 }
@@ -320,7 +323,7 @@ interface RawRevision {
 
 /** The line diffs behind the Blame page. Azure DevOps has no public blame API, so this calls the one its own page uses. */
 export async function getRevisions(pr: PullRequest, path: string, commits: string[]): Promise<Revision[]> {
-  const url = `${pr.repoRef.orgUrl}/_apis/Contribution/HierarchyQuery/project/${pr.projectId}?api-version=7.1-preview.1`
+  const url = `${pr.repoRef.orgUrl}/_apis/Contribution/HierarchyQuery/project/${pr.projectId}?${PREVIEW_API}`
   const body = {
     contributionIds: [ANNOTATE],
     dataProviderContext: { properties: { path, repositoryId: pr.repoId, versions: commits.map((commit) => `GC${commit}`) } },
@@ -369,22 +372,30 @@ interface RawPolicyEvaluation {
   context?: { buildId?: number; buildDefinitionName?: string | null; isExpired?: boolean }
 }
 
-const POLICY_KINDS: Record<string, CheckKind> = {
-  '40e92b44-2fe1-4dd6-b3d8-74a9c21d0c6e': 'workItems',
-  'fa4e907d-c16b-4a4c-9dfa-4906e5d171dd': 'reviewers',
-  'fd2167ab-b0be-447a-8ec8-39368250530e': 'reviewers',
-  'c6a1889d-b943-4856-b76f-9e46bb6b0df2': 'comments',
-  '0609b952-1397-4640-95ec-e00a01b2c241': 'build',
-  'cbdc66da-9728-4af8-aada-9a5a32e4a226': 'status',
+/** The ids of the built-in policy types. They are the same in every organization. */
+const POLICY_TYPE = {
+  workItemLinking: '40e92b44-2fe1-4dd6-b3d8-74a9c21d0c6e',
+  minimumReviewers: 'fa4e907d-c16b-4a4c-9dfa-4906e5d171dd',
+  requiredReviewers: 'fd2167ab-b0be-447a-8ec8-39368250530e',
+  commentResolution: 'c6a1889d-b943-4856-b76f-9e46bb6b0df2',
+  build: '0609b952-1397-4640-95ec-e00a01b2c241',
+  status: 'cbdc66da-9728-4af8-aada-9a5a32e4a226',
 }
 
-const MINIMUM_REVIEWERS = 'fa4e907d-c16b-4a4c-9dfa-4906e5d171dd'
+const POLICY_KINDS: Record<string, CheckKind> = {
+  [POLICY_TYPE.workItemLinking]: 'workItems',
+  [POLICY_TYPE.minimumReviewers]: 'reviewers',
+  [POLICY_TYPE.requiredReviewers]: 'reviewers',
+  [POLICY_TYPE.commentResolution]: 'comments',
+  [POLICY_TYPE.build]: 'build',
+  [POLICY_TYPE.status]: 'status',
+}
 
 /** Worded as the PR page words them. */
 function checkName(kind: CheckKind, { configuration: { type, settings }, context }: RawPolicyEvaluation, pipelines: ReadonlyMap<number, string>): string {
   if (kind === 'workItems') return 'Work items must be linked'
   if (kind === 'comments') return 'Comments must be resolved'
-  if (type.id === MINIMUM_REVIEWERS) {
+  if (type.id === POLICY_TYPE.minimumReviewers) {
     const count = settings?.minimumApproverCount ?? 1
     return `At least ${count} ${count === 1 ? 'reviewer' : 'reviewers'} must approve`
   }
@@ -468,7 +479,7 @@ const LOG_NOISE = /\u001b\[[0-9;]*m|^\d{4}-\d\d-\d\dT[\d:.]+Z ?/g
 
 async function getChecksOn(pr: PullRequest, lane: Lane): Promise<Check[]> {
   const artifact = `vstfs:///CodeReview/CodeReviewId/${pr.projectId}/${pr.id}`
-  const url = `${projectApi(pr.repoRef)}/policy/evaluations?artifactId=${encodeURIComponent(artifact)}&api-version=7.1-preview.1`
+  const url = `${projectApi(pr.repoRef)}/policy/evaluations?artifactId=${encodeURIComponent(artifact)}&${PREVIEW_API}`
   const { value } = await request<{ value: RawPolicyEvaluation[] }>(url, { lane })
   // A build that never ran has no name in its evaluation. The PR page shows its pipeline's name.
   const unnamed = value.flatMap(({ configuration: { type, settings }, context }) =>

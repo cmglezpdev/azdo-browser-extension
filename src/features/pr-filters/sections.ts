@@ -1,7 +1,8 @@
 import { useEffect, useLayoutEffect, useState } from 'react'
 import { onDomChange } from '@/app/dom'
-import { HIDDEN, skipHiddenRows } from '@/app/hiddenRows'
+import { skipHiddenRows } from '@/app/hiddenRows'
 import { PR_LIST, send } from '@/bridge/protocol'
+import { MARK } from '@/constants'
 import { rowPrId } from '@/features/pr-list/row'
 
 const ROW = `${PR_LIST} [role=row]`
@@ -96,13 +97,13 @@ function useDrawnRows(selector: string, enabled: boolean) {
 
 export function useHiddenRows(sections: Section[], isHidden: (row: Row) => boolean) {
   useLayoutEffect(() => {
-    for (const { rows } of sections) for (const row of rows) row.element.toggleAttribute(HIDDEN, isHidden(row))
+    for (const { rows } of sections) for (const row of rows) row.element.toggleAttribute(MARK.hidden, isHidden(row))
   })
   useEffect(() => {
     const stopSkipping = skipHiddenRows(PR_LIST)
     return () => {
       stopSkipping()
-      document.querySelectorAll(`${ROW}[${HIDDEN}]`).forEach((row) => row.removeAttribute(HIDDEN))
+      document.querySelectorAll(`${ROW}[${MARK.hidden}]`).forEach((row) => row.removeAttribute(MARK.hidden))
     }
   }, [])
 }
