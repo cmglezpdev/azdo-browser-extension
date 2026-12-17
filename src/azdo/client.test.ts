@@ -35,9 +35,10 @@ test('each policy type gets its kind and the name the PR page shows', () => {
     evaluation('comments', 'approved'),
     evaluation('build', 'approved', { settings: { displayName: 'PR gate' }, context: { buildId: 1, buildDefinitionName: 'ci-yaml' } }),
     evaluation('build', 'approved', { context: { buildId: 2, buildDefinitionName: 'ci-yaml' } }),
+    evaluation('build', 'queued', { settings: { buildDefinitionId: 7 } }),
     evaluation('status', 'approved', { settings: { statusName: 'sonar' } }),
     evaluation('mergeStrategy', 'approved', { isBlocking: false }),
-  ].map(toCheck)
+  ].map((raw) => toCheck(raw, new Map([[7, 'ci-web']])))
   expect(checks.map((check) => [check?.kind, check?.name, check?.required])).toEqual([
     ['workItems', 'Work items must be linked', true],
     ['reviewers', 'At least 2 reviewers must approve', true],
@@ -46,6 +47,7 @@ test('each policy type gets its kind and the name the PR page shows', () => {
     ['comments', 'Comments must be resolved', true],
     ['build', 'PR gate', true],
     ['build', 'ci-yaml', true],
+    ['build', 'ci-web', true],
     ['status', 'sonar', true],
     ['other', 'Type mergeStrategy', false],
   ])
