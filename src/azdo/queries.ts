@@ -3,7 +3,7 @@ import { useEffect, useMemo, useRef } from 'react'
 import { joinHistory, traceLines, type Origin } from '@/domain/blame'
 import type { Commit, PullRequest, RepoRef, Thread } from '@/domain/model'
 import { classifyFiles, type FileOwner } from '@/domain/ownership'
-import { awaitsBuild, isFinished, requiredCounts, type Run } from '@/domain/prStatus'
+import { awaitsBuild, isFinished, requiredCounts, withRequiredReviewers, type Check, type Run } from '@/domain/prStatus'
 import { buildStack, type Dependency, type PrCommits, type Stack } from '@/domain/stack'
 import * as azdo from './client'
 import { cachedPrCommits } from './commitCache'
@@ -112,7 +112,7 @@ const checksQuery = (pr: PullRequest) => ({ queryKey: ['checks', pr.repoRef, pr.
 
 /** The required checks of each PR. Undefined for one that is loading or could not be read. */
 export const useRequiredChecks = (prs: PullRequest[]) =>
-  useQueries({ queries: prs.map((pr) => ({ ...checksQuery(pr), select: requiredCounts })) }).map((result) => result.data)
+  useQueries({ queries: prs.map((pr) => ({ ...checksQuery(pr), select: (checks: Check[]) => requiredCounts(withRequiredReviewers(pr, checks)) })) }).map((result) => result.data)
 
 /** The policies of a PR. Read again while a build runs, because nobody reloads a list to see it finish. */
 export const useChecks = (pr: PullRequest) =>

@@ -67,6 +67,18 @@ export const STAGE_TONE: Record<StageState, Tone> = {
   canceled: 'neutral',
 }
 
+const reviewers = (count: number) => `${count} required ${count === 1 ? 'reviewer' : 'reviewers'}`
+
+/** The required reviewers of a PR as one check, worded as the PR page words them. They are no branch policy, so the evaluations leave them out. */
+export function withRequiredReviewers({ requiredReviewers }: PullRequest, checks: readonly Check[]): Check[] {
+  if (requiredReviewers.length === 0) return [...checks]
+  const missing = requiredReviewers.filter(({ vote }) => vote !== 'approved')
+  const state: CheckState = requiredReviewers.some(({ vote }) => vote === 'rejected') ? 'failed' : missing.length === 0 ? 'passed' : 'pending'
+  const name =
+    missing.length === 0 ? `${reviewers(requiredReviewers.length)} approved` : missing.length === 1 ? `${missing[0]!.name} must approve` : `${reviewers(missing.length)} must approve`
+  return [...checks, { kind: 'reviewers', name, required: true, state, buildId: null }]
+}
+
 export const byKind = (checks: readonly Check[]): Check[] =>
   checks.toSorted((a, b) => CHECK_KINDS.indexOf(a.kind) - CHECK_KINDS.indexOf(b.kind))
 

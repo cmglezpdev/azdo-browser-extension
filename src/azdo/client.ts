@@ -102,7 +102,7 @@ interface RawPullRequest {
   isDraft?: boolean
   mergeStatus?: string
   /** `vote`: 10 approved, 5 approved with suggestions, 0 none, -5 waiting for the author, -10 rejected. */
-  reviewers?: { vote: number }[]
+  reviewers?: { vote: number; displayName: string; isRequired?: boolean }[]
   /** Left out when there are none. */
   labels?: { name: string; active: boolean }[]
   createdBy: RawIdentity
@@ -131,6 +131,9 @@ const toPullRequest = (repoRef: RepoRef, raw: RawPullRequest): PullRequest => ({
     waiting: (raw.reviewers ?? []).filter(({ vote }) => vote === -5).length,
     rejected: (raw.reviewers ?? []).filter(({ vote }) => vote === -10).length,
   },
+  requiredReviewers: (raw.reviewers ?? [])
+    .filter(({ isRequired }) => isRequired)
+    .map(({ displayName, vote }) => ({ name: displayName, vote: vote > 0 ? 'approved' : vote === -10 ? 'rejected' : 'none' })),
   author: toPerson(raw.createdBy),
   sourceRef: raw.sourceRefName,
   targetRef: raw.targetRefName,

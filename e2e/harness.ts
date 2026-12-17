@@ -183,6 +183,8 @@ export interface ListedPr {
   vote?: number
   /** Only the API says it, so the page shows nothing of its own for it. */
   autoComplete?: boolean
+  /** Reviewers marked required on the PR, with their votes. */
+  required?: { name: string; vote: number }[]
 }
 
 /** The id that the page itself uses for an anonymous visitor. */
@@ -199,7 +201,7 @@ const listedRepo = {
 }
 
 /** `forPage` gives the numbers and dates that the page asks for. The public API has names and ISO dates. */
-function rawListedPr({ id, author = LIST_USER, tags, conflicts = false, vote, autoComplete = false }: ListedPr, forPage: boolean) {
+function rawListedPr({ id, author = LIST_USER, tags, conflicts = false, vote, autoComplete = false, required = [] }: ListedPr, forPage: boolean) {
   const created = Date.parse('2026-01-01T10:00:00Z')
   return {
     pullRequestId: id,
@@ -212,7 +214,10 @@ function rawListedPr({ id, author = LIST_USER, tags, conflicts = false, vote, au
     creationDate: forPage ? `/Date(${created})/` : new Date(created).toISOString(),
     sourceRefName: `refs/heads/pr-${id}`,
     targetRefName: 'refs/heads/main',
-    reviewers: vote === undefined ? [] : [{ id: LIST_USER, displayName: 'Me', vote }],
+    reviewers: [
+      ...(vote === undefined ? [] : [{ id: LIST_USER, displayName: 'Me', vote }]),
+      ...required.map(({ name, vote }) => ({ id: name, displayName: name, vote, isRequired: true })),
+    ],
     labels: tags?.map((name) => ({ id: name, name, active: true })),
     isDraft: false,
     supportsIterations: true,

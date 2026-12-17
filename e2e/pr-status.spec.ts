@@ -26,6 +26,11 @@ const EVALUATIONS: Record<number, unknown[]> = {
   ],
   42: [evaluation('build', 'approved', { context: { buildId: 502, buildDefinitionName: 'CI' } }), evaluation('comments', 'rejected')],
   43: [evaluation('workItems', 'approved'), evaluation('reviewers', 'approved', { settings: { minimumApproverCount: 1 } })],
+  44: [
+    evaluation('reviewers', 'approved', { settings: { minimumApproverCount: 1 } }),
+    evaluation('reviewers', 'approved', { settings: { minimumApproverCount: 1 } }),
+    evaluation('build', 'queued', { settings: { buildDefinitionId: 9 } }),
+  ],
 }
 
 const record = (id: string, parentId: string | null, type: string, name: string, state: string, extra: object = {}) => ({ id, parentId, type, name, state, ...extra })
@@ -91,4 +96,20 @@ test('a status that the user hid shows no icon', async ({ context, page }) => {
   await expect.poll(() => evaluations.some(({ url }) => decodeURIComponent(url).endsWith('/42&api-version=7.1-preview.1'))).toBe(true)
   await page.waitForTimeout(500)
   await expect(status(page, 42)).toHaveCount(0)
+})
+
+test('a build that never ran shows its pipeline, and a required reviewer who has not approved is a step', async ({ context, page }) => {
+  await mockPrList(context, { active: [{ id: 44, required: [{ name: 'Dasley Tejeda', vote: 0 }, { name: 'Melissa Sales', vote: 10 }] }] })
+  await mockJson(context, /\/policy\/evaluations\?/, { value: EVALUATIONS[44] })
+  const definitions = await mockJson(context, /\/build\/definitions\?/, { value: [{ id: 9, name: 'ci-web' }] })
+  await page.goto(LIST)
+
+  await expect(status(page, 44)).toHaveAccessibleName('Status: Needs approval')
+  expect(new URL(definitions[0]!.url).searchParams.get('definitionIds')).toBe('9')
+  await status(page, 44).hover()
+  await expect(page.getByRole('dialog', { name: 'Status of pull request 44' }).locator('.azx-status-steps > li > .azx-status-step')).toHaveText([
+    'At least 1 reviewer must approvePassed',
+    'Dasley Tejeda must approveWaiting',
+    'ci-webWaiting',
+  ])
 })
