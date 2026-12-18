@@ -4,7 +4,7 @@ import { isNewer, parseRelease, type Release } from '@/domain/version'
 import { loadSettings, PREFIX } from './settings'
 
 /*
- * The extension is loaded unpacked, so the browser never updates it. The service worker asks GitHub for the
+ * Loaded unpacked, the extension is never updated by the browser. The service worker asks GitHub for the
  * latest release and keeps it in `latestRelease`. The icon's badge and the settings page's banner both show
  * `availableUpdate` of that.
  */
@@ -14,6 +14,9 @@ const ALARM = 'update-check'
 const EVERY_MINUTES = 6 * 60
 
 export const installedVersion = () => browser.runtime.getManifest().version
+
+/** Chrome and Edge add `update_url` to the manifest of what they installed from their store, and update it themselves. */
+export const updatedByStore = () => 'update_url' in browser.runtime.getManifest()
 
 /** The release to update to, or null. */
 export function availableUpdate(latest: Release | undefined, enabled: boolean): Release | null {
@@ -47,6 +50,7 @@ async function checkForUpdate() {
 }
 
 export function watchForUpdates() {
+  if (updatedByStore()) return
   // Alarms and badges can be lost when the browser restarts.
   const start = () => {
     void browser.alarms.create(ALARM, { periodInMinutes: EVERY_MINUTES })

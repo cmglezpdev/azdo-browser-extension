@@ -1,7 +1,7 @@
 import { Fragment, useId, useState, type ReactNode } from 'react'
 import { FEATURE_GROUPS } from '@/app/features'
 import { DEFAULT_SETTINGS, type Settings } from '@/app/settings'
-import { installedVersion } from '@/app/updates'
+import { installedVersion, updatedByStore } from '@/app/updates'
 import { STATUSES } from '@/domain/prStatus'
 import { Prompts } from './Prompts'
 import { UpdateBanner } from './UpdateBanner'
@@ -12,6 +12,11 @@ const AUTO_CLOSE: { value: Settings['autoCloseBotSummaries']; label: string; hin
   { value: 'all', label: 'On every pull request I open', hint: 'Also on pull requests from other people.' },
   { value: 'off', label: 'Off', hint: 'Bot comments stay open.' },
 ]
+
+// The store updates what it installed, so its users get no switch for our own check.
+const GROUPS = updatedByStore()
+  ? FEATURE_GROUPS.map((group) => ({ ...group, features: group.features.filter(({ key }) => key !== 'updateCheck') })).filter(({ features }) => features.length)
+  : FEATURE_GROUPS
 
 export function Options() {
   const { settings, status, change } = useDraft()
@@ -28,7 +33,7 @@ export function Options() {
 
       <UpdateBanner enabled={settings.updateCheck} />
 
-      {FEATURE_GROUPS.map(({ title, features }) => (
+      {GROUPS.map(({ title, features }) => (
         <Section key={title} title={title}>
           <div className="features">
             {features
