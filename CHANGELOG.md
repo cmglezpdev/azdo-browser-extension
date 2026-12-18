@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.3.1](https://github.com/cmglezpdev/refined-azdo/compare/v0.3.0...v0.3.1) (2026-12-18)
+
+
+### Bug Fixes
+
+* **updates:** a copy from the Chrome Web Store leaves its updates to the store ([#21](https://github.com/cmglezpdev/refined-azdo/issues/21)) ([dd7cac8](https://github.com/cmglezpdev/refined-azdo/commit/dd7cac84cdf0b7c9b1cacfc228b9ff673a0ab7e2))
+
 ## [0.3.0](https://github.com/cmglezpdev/refined-azdo/compare/v0.2.0...v0.3.0) (2026-12-17)
 
 
