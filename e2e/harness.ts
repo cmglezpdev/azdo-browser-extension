@@ -16,16 +16,21 @@ export const LIVE = {
 
 const OUT_DIR = process.env.AZX_OUT_DIR ?? '.output'
 
+/** A fresh browser with the built extension. `store/capture.ts` uses it too, with the size of a store screenshot. */
+export function launchExtension(viewport = { width: 1500, height: 950 }) {
+  const extension = join(process.cwd(), OUT_DIR, 'chrome-mv3')
+  return chromium.launchPersistentContext('', {
+    channel: 'chromium',
+    viewport,
+    permissions: ['clipboard-read', 'clipboard-write'],
+    // Tests never ask GitHub for the latest release. Those that need one answer it with `context.route`.
+    args: [`--disable-extensions-except=${extension}`, `--load-extension=${extension}`, '--host-resolver-rules=MAP api.github.com ~NOTFOUND'],
+  })
+}
+
 export const test = base.extend<{ context: BrowserContext; page: Page }>({
   context: async ({}, use) => {
-    const extension = join(process.cwd(), OUT_DIR, 'chrome-mv3')
-    const context = await chromium.launchPersistentContext('', {
-      channel: 'chromium',
-      viewport: { width: 1500, height: 950 },
-      permissions: ['clipboard-read', 'clipboard-write'],
-      // Tests never ask GitHub for the latest release. Those that need one answer it with `context.route`.
-      args: [`--disable-extensions-except=${extension}`, `--load-extension=${extension}`, '--host-resolver-rules=MAP api.github.com ~NOTFOUND'],
-    })
+    const context = await launchExtension()
     await use(context)
     await context.unrouteAll({ behavior: 'ignoreErrors' })
     await context.close()
@@ -119,7 +124,13 @@ export interface MockPush {
  * above its own active threads and 2 pushes. The API knows only these threads. Returns the changes that the page
  * makes to them.
  */
-export async function mockFeed(context: BrowserContext, threads: ReturnType<typeof rawThread>[], pushes: MockPush[] = []): Promise<Captured[]> {
+export async function mockFeed(
+  context: BrowserContext,
+  threads: ReturnType<typeof rawThread>[],
+  pushes: MockPush[] = [],
+  /** Changes the rest of the page's text, such as its title. */
+  edit = (text: string) => text,
+): Promise<Captured[]> {
   const newest = Date.parse('2026-12-11T10:00:00Z')
   const commit = { commitId: 'f62afafbbe2c9ca1cf842cc77aea88d15b077092' }
   const iterations = pushes
@@ -147,7 +158,7 @@ export async function mockFeed(context: BrowserContext, threads: ReturnType<type
   threads.forEach((thread, index) => thread.comments.forEach((comment) => (comment.publishedDate = new Date(newest - index * 60_000).toISOString())))
   await signInAs(context, LIST_USER, 'Me')
   const patch = (text: string) =>
-    text
+    edit(text)
       .replace('"ms.vss-web.user-claims-data":{', '"ms.vss-web.user-claims-data":{"member":true,')
       .replace('"isAnonymous":true', '"isAnonymous":false')
       .replace(/("repoV2\/[^"]*":)\d+/g, '$132766')
@@ -173,6 +184,8 @@ export async function mockFeed(context: BrowserContext, threads: ReturnType<type
 
 export interface ListedPr {
   id: number
+  title?: string
+  isDraft?: boolean
   /** The signed-in user when left out. */
   author?: string
   tags?: string[]
@@ -201,12 +214,15 @@ const listedRepo = {
 }
 
 /** `forPage` gives the numbers and dates that the page asks for. The public API has names and ISO dates. */
-function rawListedPr({ id, author = LIST_USER, tags, conflicts = false, vote, autoComplete = false, required = [] }: ListedPr, forPage: boolean) {
+export function rawListedPr(
+  { id, title = `Pull request ${id}`, isDraft = false, author = LIST_USER, tags, conflicts = false, vote, autoComplete = false, required = [] }: ListedPr,
+  forPage: boolean,
+) {
   const created = Date.parse('2026-01-01T10:00:00Z')
   return {
     pullRequestId: id,
     codeReviewId: id,
-    title: `Pull request ${id}`,
+    title,
     repository: listedRepo,
     status: forPage ? 1 : 'active',
     mergeStatus: forPage ? (conflicts ? 2 : 3) : conflicts ? 'conflicts' : 'succeeded',
@@ -219,7 +235,7 @@ function rawListedPr({ id, author = LIST_USER, tags, conflicts = false, vote, au
       ...required.map(({ name, vote }) => ({ id: name, displayName: name, vote, isRequired: true })),
     ],
     labels: tags?.map((name) => ({ id: name, name, active: true })),
-    isDraft: false,
+    isDraft,
     supportsIterations: true,
     autoCompleteSetBy: autoComplete && !forPage ? { id: LIST_USER, displayName: 'Me' } : undefined,
   }
